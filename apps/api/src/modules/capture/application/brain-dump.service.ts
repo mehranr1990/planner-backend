@@ -36,6 +36,7 @@ export class BrainDumpService {
   private run<T>(scope: AuthorizedSpace, work: (tx: Tx) => Promise<T>) {
     return this.db.client.$transaction(async (tx) => {
       await scope.fence(tx);
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'brain-dump:' + scope.spaceId},0))::text`;
       return work(tx);
     });
   }
@@ -297,6 +298,7 @@ export class BrainDumpService {
       if (!l.text.trim()) throw new BadRequestException({ code: 'BLANK_LINE' });
       const capture = await this.captures.create(scope, 'brain-dump:' + l.id, {
         type: 'NOTE',
+        origin: 'brain-dump',
         text: l.text,
         voiceFileId: null,
       });

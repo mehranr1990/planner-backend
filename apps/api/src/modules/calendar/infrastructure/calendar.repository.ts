@@ -355,7 +355,7 @@ export class CalendarRepository implements CalendarPort {
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(PlanningTasks) private readonly tasks: PlanningTasks,
   ) {}
-  private async store(tx: Prisma.TransactionClient, scope: AuthorizedSpace) {
+  async store(tx: Prisma.TransactionClient, scope: AuthorizedSpace) {
     // Match Task writer lock ordering; no Task/Planning aggregate is mutated here.
     await this.tasks.lock(tx, scope);
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`calendar:${scope.spaceId}`},0))::text`;

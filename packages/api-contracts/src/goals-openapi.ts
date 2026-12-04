@@ -339,5 +339,10 @@ export function goalPaths(): Record<string, Record<string, unknown>> {
       owner +
       'Immutable history, optional SNAPSHOT/REVIEW filter, stable scoped cursor pagination.',
   });
+  add('/goals/{id}/target-history', 'get', g.GoalTargetHistorySchema, {
+    query: CursorQuerySchema,
+    description:
+      'Owner-only immutable free-text target revisions. Stable cursor pagination; no metric changes.',
+  });
   return paths;
 }

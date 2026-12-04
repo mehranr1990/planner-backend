@@ -123,6 +123,17 @@ export class GoalsController {
     @Inject(GoalsService) private readonly service: GoalsService,
     @Inject(SpacesService) private readonly spaces: SpacesService,
   ) {}
+  @Get(':id/target-history') async targetHistory(
+    @CurrentActor() actor: RequestActor,
+    @Param('id', idPipe) id: string,
+    @Query(page) q: z.infer<typeof c.CursorQuerySchema>,
+  ) {
+    return this.service.targetHistory(
+      await this.spaces.authorizePersonal(actor),
+      id,
+      q,
+    );
+  }
   @Post() async create(
     @CurrentActor() actor: RequestActor,
     @Body(new ZodValidationPipe(c.GoalCreateSchema)) body: c.GoalCreate,

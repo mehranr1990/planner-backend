@@ -197,7 +197,19 @@ export class MessagingAuthority {
       })
     ).flatMap((row) => (row.userId ? [row.userId] : []));
   }
-  actors(actor: RequestActor) {
+  async actors(actor: RequestActor, tx?: Prisma.TransactionClient) {
+    if (tx) {
+      // Reuse the caller's Personal fence. Opening personalWork here would
+      // wait on that same advisory lock in a second transaction.
+      this.kernel.assertEnabled();
+      await this.kernel.personalIdentity(tx, actor);
+      return (
+        await tx.sharedActor.findMany({
+          where: { userId: actor.userId, state: 'ACTIVE' },
+          select: { id: true },
+        })
+      ).map((row) => row.id);
+    }
     return this.kernel.personalWork(actor, async (tx) =>
       (
         await tx.sharedActor.findMany({

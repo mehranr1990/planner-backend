@@ -112,27 +112,45 @@ export class AnalyticsHabitsRepository extends AnalyticsHabits {
     toDate: string,
   ) {
     await scope.fence(tx);
-    const rows = await tx.habitEntry.findMany({
-      where: {
-        spaceId: scope.spaceId,
-        current: true,
-        state: 'RECORDED',
-        localDate: {
-          gte: new Date(fromDate + 'T00:00:00Z'),
-          lte: new Date(toDate + 'T00:00:00Z'),
-        },
-      },
-      select: {
-        habitId: true,
-        localDate: true,
-        habit: { select: { title: true } },
-      },
-      take: 20000,
+    const rows = await tx.habit.findMany({
+      where: { spaceId: scope.spaceId },
+      select: { id: true, title: true },
+      take: 10001,
     });
-    return rows.map((r) => ({
-      habitId: r.habitId,
-      title: r.habit.title,
-      localDate: r.localDate.toISOString().slice(0, 10),
-    }));
+    const end = new Date(Date.parse(toDate + 'T00:00:00Z') + 86400000)
+      .toISOString()
+      .slice(0, 10);
+    if (
+      rows.length * ((Date.parse(end) - Date.parse(fromDate)) / 86400000) >
+      100000
+    )
+      throw new BadRequestException({ code: 'RANGE_TOO_DENSE' });
+    const store = new Store(tx, scope, this.account);
+    const entries = await store.entriesRange(
+      rows.map((r) => r.id),
+      fromDate,
+      end,
+    );
+    const result = [];
+    for (const row of rows) {
+      const versions = await store.schedules(row.id),
+        active = currentSchedule(versions, new Date()) ?? versions.at(-1);
+      if (!active) continue;
+      for (const day of stats(
+        row.id,
+        versions,
+        entries.filter((e) => e.habitId === row.id),
+        fromDate,
+        end,
+        localDate(new Date(), active.timezone),
+      ).days)
+        if (day.outcome === 'COMPLETED')
+          result.push({
+            habitId: row.id,
+            title: row.title,
+            localDate: day.localDate,
+          });
+    }
+    return result;
   }
 }

@@ -1,4 +1,5 @@
 export { CalendarModule } from '../calendar.module.js';
+export { CaptureCalendar } from './capture-calendar.js';
 export { CalendarData } from './personal-data.js';
 export { SharedScheduling } from './shared-scheduling.js';
 export { SharedCalendar } from './shared-calendar.js';

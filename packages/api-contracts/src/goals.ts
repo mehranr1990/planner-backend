@@ -75,6 +75,14 @@ export const GoalModeSchema = z.enum(['MANUAL', 'METRIC', 'WEIGHTED']);
 const goalFields = {
   title: GoalTitleSchema,
   description: z.string().max(10000).nullable().default(null),
+  targetText: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .refine((v) => !/[\x00-\x1f\x7f\ud800-\udfff]/u.test(v))
+    .nullable()
+    .optional(),
   horizon: z.enum(['SHORT_TERM', 'LONG_TERM']),
   status: GoalStatusSchema.default('PLANNED'),
   lifeAreaId: TaskIdSchema.nullable().default(null),
@@ -101,6 +109,7 @@ export const GoalPatchSchema = z
 export const GoalSchema = z.strictObject({
   ...GoalBaseShape,
   ...goalFields,
+  targetText: goalFields.targetText.default(null),
   timezone: CalendarZoneSchema,
 });
 export const GoalListQuerySchema = CursorQuerySchema.extend({
@@ -319,4 +328,16 @@ export const GoalHabitLinkMutationSchema = z.strictObject({
 });
 export const GoalReviewMutationSchema = GoalReviewSchema.extend({
   revision: GoalRevisionSchema,
+});
+
+export const GoalTargetRevisionSchema = z.strictObject({
+  id: TaskIdSchema,
+  goalId: TaskIdSchema,
+  revision: GoalRevisionSchema,
+  targetText: z.string().nullable(),
+  recordedAt: z.iso.datetime(),
+});
+export const GoalTargetHistorySchema = z.strictObject({
+  items: z.array(GoalTargetRevisionSchema).max(100),
+  nextCursor: z.string().nullable(),
 });

@@ -126,6 +126,8 @@ export class RecurrenceService {
       title: master.title,
       description: master.description,
       priority: master.priority,
+      energy: master.energy ?? null,
+      context: master.context ?? null,
       ...(schedule
         ? {
             scheduledDate: schedule.localDate,

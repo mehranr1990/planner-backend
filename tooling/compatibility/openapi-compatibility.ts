@@ -347,6 +347,20 @@ const clientBackendExtensions = JSON.parse(
 ) as Record<string, { previous: string[]; approved: string }>;
 export function approvedClientBackendHash(contract: string, previous: string) {
   const change = clientBackendExtensions[contract];
+  return approvedPersonalRuntimeHash(
+    contract,
+    change?.previous.includes(previous) ? change.approved : previous,
+  );
+}
+// Owner-authorized B03-B07: exact additive Personal changes only; old baselines remain intact.
+const personalRuntimeExtensions = JSON.parse(
+  fs.readFileSync(
+    new URL('./personal-runtime-api-extensions.json', import.meta.url),
+    'utf8',
+  ),
+) as Record<string, { previous: string[]; approved: string }>;
+function approvedPersonalRuntimeHash(contract: string, previous: string) {
+  const change = personalRuntimeExtensions[contract];
   return change?.previous.includes(previous) ? change.approved : previous;
 }
 // ADR 0064 decision B: the reviewed SocialNotice kind enum widening (P6-04 lending

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { AdvancedMessageSchema } from './advanced-messaging.js';
 import { CalendarEventSchema } from './calendar.js';
+import { CalendarZoneSchema } from './calendar.js';
+import { PlanningDateSchema } from './planning.js';
 import { TaskCategorySchema } from './final-closure.js';
 const id = z.uuid(),
   revision = z.number().int().positive().max(2147483646),
@@ -570,9 +572,9 @@ export const BrainDumpRestoreSchema = z.strictObject({
 // B4 Insights patterns -------------------------------------------------------------
 export const InsightPatternQuerySchema = z.strictObject({
   id: z.enum(['focus', 'time', 'signals', 'estimates', 'habits']),
-  from: day,
-  to: day,
-  timezone: z.string().min(1).max(100),
+  from: PlanningDateSchema,
+  to: PlanningDateSchema,
+  timezone: CalendarZoneSchema,
 });
 const context = z.strictObject({
   personal: z.number().int().nonnegative(),

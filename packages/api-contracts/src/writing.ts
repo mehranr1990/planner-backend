@@ -5,6 +5,8 @@ import { PlanningDateSchema } from './planning.js';
 import { CalendarZoneSchema } from './calendar.js';
 import { TaskCreateSchema } from './tasks.js';
 import { HabitEntryCreateSchema } from './habits.js';
+import { CalendarEventCreateSchema } from './calendar.js';
+import { ReminderCreateSchema } from './notifications.js';
 const Id = TaskIdSchema,
   Revision = z.number().int().min(1).max(2147483646);
 const clean = (v: string) =>
@@ -196,6 +198,10 @@ export const CaptureTypeSchema = z.enum([
 ]);
 export const CaptureCreateSchema = z
   .strictObject({
+    origin: z
+      .enum(['quick-add', 'voice', 'share', 'note', 'brain-dump'])
+      .nullable()
+      .optional(),
     type: CaptureTypeSchema,
     text: WritingText.default(''),
     voiceFileId: Id.nullable().default(null),
@@ -209,7 +215,17 @@ export const CapturePatchSchema = z
     text: WritingText.optional(),
     voiceFileId: Id.nullable().optional(),
     archive: z.boolean().optional(),
+    dropped: z.boolean().optional(),
+    snoozedUntil: z.iso.datetime().nullable().optional(),
   })
+  .refine(
+    (v) =>
+      [
+        v.archive !== undefined,
+        v.dropped !== undefined,
+        v.snoozedUntil !== undefined,
+      ].filter(Boolean).length <= 1,
+  )
   .refine((v) => Object.keys(v).length > 0);
 export const CaptureSchema = z.strictObject({
   id: Id,
@@ -219,7 +235,16 @@ export const CaptureSchema = z.strictObject({
   type: CaptureTypeSchema,
   text: WritingText,
   voiceFileId: Id.nullable(),
-  state: z.enum(['INBOX', 'TRIAGED', 'ARCHIVED']),
+  state: z.enum(['INBOX', 'TRIAGED', 'ARCHIVED', 'SNOOZED', 'DROPPED']),
+  origin: z
+    .enum(['quick-add', 'voice', 'share', 'note', 'brain-dump'])
+    .nullable()
+    .optional(),
+  snoozedUntil: z.iso.datetime().nullable().optional(),
+  targetEventId: Id.nullable().optional(),
+  targetReminderId: Id.nullable().optional(),
+  targetBrainDumpPageId: Id.nullable().optional(),
+  targetBrainDumpDay: PlanningDateSchema.nullable().optional(),
   targetTaskId: Id.nullable(),
   targetNoteId: Id.nullable(),
   targetJournalId: Id.nullable(),
@@ -229,7 +254,9 @@ export const CaptureSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 export const CaptureQuerySchema = CursorQuerySchema.extend({
-  state: z.enum(['INBOX', 'TRIAGED', 'ARCHIVED']).optional(),
+  state: z
+    .enum(['INBOX', 'TRIAGED', 'ARCHIVED', 'SNOOZED', 'DROPPED'])
+    .optional(),
   type: CaptureTypeSchema.optional(),
 });
 export const CapturePageSchema = z.strictObject({
@@ -237,6 +264,37 @@ export const CapturePageSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 export const CaptureTriageSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('APPEND_JOURNAL'),
+    journalId: Id,
+    targetRevision: Revision,
+    content: WritingContentSchema,
+  }),
+  ...(['TASK', 'NOTE', 'JOURNAL', 'EVENT', 'REMINDER'] as const).map((kind) =>
+    z.strictObject({
+      action: z.literal(`LINK_${kind}`),
+      targetId: Id,
+      targetRevision: Revision,
+    }),
+  ),
+  z.strictObject({
+    action: z.literal('CREATE_EVENT'),
+    event: CalendarEventCreateSchema,
+  }),
+  z.strictObject({
+    action: z.literal('CREATE_REMINDER'),
+    reminder: ReminderCreateSchema,
+  }),
+  z.strictObject({
+    action: z.literal('CREATE_BRAIN_DUMP'),
+    day: PlanningDateSchema,
+    targetRevision: Revision.or(z.literal(0)),
+  }),
+  z.strictObject({
+    action: z.literal('LINK_BRAIN_DUMP'),
+    day: PlanningDateSchema,
+    targetRevision: Revision,
+  }),
   z.strictObject({ action: z.literal('CREATE_TASK'), task: TaskCreateSchema }),
   z.strictObject({ action: z.literal('CREATE_NOTE'), note: NoteCreateSchema }),
   z.strictObject({
@@ -290,6 +348,7 @@ export const PersonalSearchHitSchema = z.strictObject({
   title: z.string().nullable(),
   snippet: z.string().max(240),
   createdAt: z.iso.datetime(),
+  localDate: PlanningDateSchema.optional(),
 });
 export const PersonalSearchPageSchema = z.strictObject({
   items: z.array(PersonalSearchHitSchema).max(100),

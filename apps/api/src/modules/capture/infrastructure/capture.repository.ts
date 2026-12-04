@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { CaptureCalendar } from '../../calendar/public/index.js';
+import { CaptureReminders } from '../../notifications/public/index.js';
 import { appendSyncChanges } from '../../../platform/sync/change-feed.js';
 import { FinanceCaptures } from '../public/finance-captures.js';
 import {
@@ -40,7 +43,9 @@ import type {
   CaptureTransaction,
   CaptureWrite,
 } from '../application/capture.port.js';
-const view = (r: CaptureItem): c.Capture =>
+const view = (
+  r: CaptureItem & { targetBrainDumpPage?: { day: Date } | null },
+): c.Capture =>
   c.CaptureSchema.parse({
     id: r.id,
     spaceId: r.spaceId,
@@ -49,7 +54,17 @@ const view = (r: CaptureItem): c.Capture =>
     type: r.type,
     text: r.text,
     voiceFileId: r.voiceFileId,
-    state: r.state,
+    state:
+      r.state === 'SNOOZED' && r.snoozedUntil && r.snoozedUntil <= new Date()
+        ? 'INBOX'
+        : r.state,
+    origin: r.origin,
+    snoozedUntil: r.snoozedUntil?.toISOString() ?? null,
+    targetEventId: r.targetEventId,
+    targetReminderId: r.targetReminderId,
+    targetBrainDumpPageId: r.targetBrainDumpPageId,
+    targetBrainDumpDay:
+      r.targetBrainDumpPage?.day.toISOString().slice(0, 10) ?? null,
     targetTaskId: r.targetTaskId,
     targetNoteId: r.targetNoteId,
     targetJournalId: r.targetJournalId,
@@ -69,6 +84,8 @@ class Store implements CaptureTransaction {
     private readonly goals: PersonalGoals,
     private readonly account: PlanningPreferences,
     private readonly files: FileCatalog,
+    private readonly calendar: CaptureCalendar,
+    private readonly reminders: CaptureReminders,
   ) {}
   private where<T extends object>(q: T) {
     return scopedWhere(this.scope, q);
@@ -79,6 +96,7 @@ class Store implements CaptureTransaction {
   async capture(id: string) {
     const row = await this.tx.captureItem.findFirst({
       where: this.where({ id }),
+      include: { targetBrainDumpPage: { select: { day: true } } },
     });
     if (!row) throw new NotFoundException();
     return view(row);
@@ -91,10 +109,22 @@ class Store implements CaptureTransaction {
       limit = Number(q.limit ?? 25),
       rows = await this.tx.captureItem.findMany({
         where: this.where({
-          state: q.state ?? 'INBOX',
+          AND: [
+            q.state === 'SNOOZED'
+              ? { state: 'SNOOZED', snoozedUntil: { gt: new Date() } }
+              : q.state && q.state !== 'INBOX'
+                ? { state: q.state }
+                : {
+                    OR: [
+                      { state: 'INBOX' },
+                      { state: 'SNOOZED', snoozedUntil: { lte: new Date() } },
+                    ],
+                  },
+            afterCursor(cursorPosition(this.scope, ctx, q.cursor)),
+          ],
           ...(q.type ? { type: q.type } : {}),
-          ...afterCursor(cursorPosition(this.scope, ctx, q.cursor)),
         }),
+        include: { targetBrainDumpPage: { select: { day: true } } },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: limit + 1,
       }),
@@ -106,6 +136,7 @@ class Store implements CaptureTransaction {
       await this.tx.captureItem.create({
         data: {
           ...input,
+          origin: input.origin ?? null,
           spaceId: this.scope.spaceId,
           createdByUserId: this.scope.actor.userId,
         },
@@ -127,7 +158,18 @@ class Store implements CaptureTransaction {
       (
         await this.tx.captureItem.updateMany({
           where: this.where({ id: before.id, revision: before.revision }),
-          data: { ...input, revision: { increment: 1 } },
+          data: {
+            ...input,
+            snoozedUntil:
+              input.snoozedUntil === undefined
+                ? before.snoozedUntil
+                  ? new Date(before.snoozedUntil)
+                  : null
+                : input.snoozedUntil === null
+                  ? null
+                  : new Date(input.snoozedUntil),
+            revision: { increment: 1 },
+          },
         })
       ).count !== 1
     )
@@ -147,6 +189,86 @@ class Store implements CaptureTransaction {
     await this.files.requireReady(this.tx, this.scope, id);
     const file = (await this.files.describe(this.tx, this.scope, [id]))[0]!;
     if (file.mimeType !== 'audio/wav') throw new BadRequestException();
+  }
+  appendJournal(
+    id: string,
+    revision: number,
+    content: c.JournalCreate['content'],
+  ) {
+    return this.journal.append(this.tx, this.scope, id, revision, content);
+  }
+  async link(
+    kind: 'TASK' | 'NOTE' | 'JOURNAL' | 'EVENT' | 'REMINDER',
+    id: string,
+    revision: number,
+  ) {
+    const owner =
+      kind === 'TASK'
+        ? this.tasks
+        : kind === 'NOTE'
+          ? this.notes
+          : kind === 'JOURNAL'
+            ? this.journal
+            : kind === 'EVENT'
+              ? this.calendar
+              : this.reminders;
+    const target = await owner.read(this.tx, this.scope, id);
+    if (target.revision !== revision) throw new ConflictException();
+  }
+  createEvent(input: c.CalendarEventCreate) {
+    return this.calendar.create(this.tx, this.scope, input);
+  }
+  createReminder(input: c.ReminderCreate) {
+    return this.reminders.create(this.tx, this.scope, input);
+  }
+  async brainDump(day: string, revision: number, text?: string) {
+    await this.tx
+      .$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'brain-dump:' + this.scope.spaceId},0))::text`;
+    let page = await this.tx.brainDumpPage.findUnique({
+      where: {
+        spaceId_day: {
+          spaceId: this.scope.spaceId,
+          day: new Date(day + 'T00:00:00Z'),
+        },
+      },
+    });
+    if (!page && text === undefined) throw new NotFoundException();
+    if ((page?.revision ?? 0) !== revision) throw new ConflictException();
+    if (text === undefined) return page!;
+    if (!text.trim() || text.length > 2000) throw new BadRequestException();
+    if (!page)
+      page = await this.tx.brainDumpPage.create({
+        data: {
+          id: randomUUID(),
+          spaceId: this.scope.spaceId,
+          day: new Date(day + 'T00:00:00Z'),
+        },
+      });
+    else {
+      const changed = await this.tx.brainDumpPage.updateMany({
+        where: { id: page.id, spaceId: this.scope.spaceId, revision },
+        data: { revision: { increment: 1 }, savedAt: new Date() },
+      });
+      if (changed.count !== 1) throw new ConflictException();
+    }
+    const count = await this.tx.brainDumpLine.count({
+      where: { spaceId: this.scope.spaceId, pageId: page.id },
+    });
+    if (count >= 1000) throw new ConflictException({ code: 'PAGE_FULL' });
+    const last = await this.tx.brainDumpLine.aggregate({
+      where: { spaceId: this.scope.spaceId, pageId: page.id },
+      _max: { position: true },
+    });
+    await this.tx.brainDumpLine.create({
+      data: {
+        id: randomUUID(),
+        spaceId: this.scope.spaceId,
+        pageId: page.id,
+        text,
+        position: (last._max.position ?? -1) + 1,
+      },
+    });
+    return { id: page.id, revision: revision + 1 };
   }
   createTask(
     input: Extract<c.CaptureTriage, { action: 'CREATE_TASK' }>['task'],
@@ -182,8 +304,13 @@ class Store implements CaptureTransaction {
     }
     const rows = await this.tx.captureItem.findMany({
       where: this.where({
-        state: 'INBOX',
         AND: [
+          {
+            OR: [
+              { state: 'INBOX' },
+              { state: 'SNOOZED', snoozedUntil: { lte: new Date() } },
+            ],
+          },
           { text: { contains: literalSearch(r.q), mode: 'insensitive' } },
           searchAfter(r, 'CAPTURE', false),
         ],
@@ -232,6 +359,8 @@ export class CaptureRepository implements CapturePort {
     @Inject(PersonalGoals) private readonly goals: PersonalGoals,
     @Inject(PlanningPreferences) private readonly account: PlanningPreferences,
     @Inject(FileCatalog) private readonly files: FileCatalog,
+    @Inject(CaptureCalendar) private readonly calendar: CaptureCalendar,
+    @Inject(CaptureReminders) private readonly reminders: CaptureReminders,
   ) {}
   async store(tx: Prisma.TransactionClient, scope: AuthorizedSpace) {
     await this.taskLock.lock(tx, scope);
@@ -249,6 +378,8 @@ export class CaptureRepository implements CapturePort {
       this.goals,
       this.account,
       this.files,
+      this.calendar,
+      this.reminders,
     );
   }
   run<T>(scope: AuthorizedSpace, work: (tx: CaptureTransaction) => Promise<T>) {

@@ -28,6 +28,8 @@ export class CaptureModule {
     goals: DynamicModule,
     notes: DynamicModule,
     storage: DynamicModule,
+    calendar: DynamicModule,
+    notifications: DynamicModule,
   ): DynamicModule {
     return {
       module: CaptureModule,
@@ -42,6 +44,8 @@ export class CaptureModule {
         goals,
         notes,
         storage,
+        calendar,
+        notifications,
       ],
       providers: [
         { provide: CaptureData, useClass: CaptureDataRepository },

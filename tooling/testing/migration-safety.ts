@@ -1,4 +1,8 @@
 import {
+  personalRuntimeMigrationName,
+  assertReviewedPersonalRuntimeMigration,
+} from './reviewed-personal-runtime-migration.ts';
+import {
   emailSubjectMigrationName,
   assertReviewedEmailSubjectMigration,
 } from './reviewed-registration-email-migration.ts';
@@ -312,7 +316,9 @@ export function reviewMigrations(directory = 'prisma/migrations'): string[] {
       path.join(directory, name, 'migration.sql'),
       'utf8',
     );
-    if (name === emailSubjectMigrationName)
+    if (name === personalRuntimeMigrationName)
+      assertReviewedPersonalRuntimeMigration(sql);
+    else if (name === emailSubjectMigrationName)
       assertReviewedEmailSubjectMigration(sql);
     else if (name === registrationEmailMigrationName)
       assertReviewedRegistrationEmailMigration(sql);

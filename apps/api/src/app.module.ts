@@ -98,13 +98,20 @@ export class AppModule {
     const messagingMedia = MessagingMediaModule.register(storage);
     const goals = GoalsModule.register(tasks);
     const notes = NotesModule.register(tasks, goals);
-    const capture = CaptureModule.register(tasks, goals, notes, storage);
+    const calendar = CalendarModule.register(tasks),
+      notifications = NotificationsModule.register(tasks);
+    const capture = CaptureModule.register(
+      tasks,
+      goals,
+      notes,
+      storage,
+      calendar,
+      notifications,
+    );
     const planning = PlanningModule.register(tasks);
     const finance = FinanceModule.register(capture);
     const focus = FocusModule.register(tasks);
-    const calendar = CalendarModule.register(tasks),
-      notifications = NotificationsModule.register(tasks),
-      rewards = RewardsModule.register(tasks);
+    const rewards = RewardsModule.register(tasks);
     const meetingWorkflows = MeetingWorkflowsModule.register(
       tasks,
       calendar,

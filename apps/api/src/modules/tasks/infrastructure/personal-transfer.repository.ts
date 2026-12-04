@@ -113,6 +113,8 @@ export class PersonalTaskTransferRepository extends PersonalTaskTransfer {
       );
       if (meetingReferences) blockers.push('REFERENCE:meetingAction');
       if (!catalog.known) blockers.push('UNKNOWN_INCOMING_FK');
+      if (row.energy !== null || row.context !== null)
+        blockers.push('PERSONAL_METADATA_TRANSFER_UNAPPROVED');
       if (row.parentTaskId || row.masterRecurrence || row.occurrence)
         blockers.push('HIERARCHY_OR_RECURRENCE');
       if (

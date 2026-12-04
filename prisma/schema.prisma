@@ -508,6 +508,8 @@ enum TaskPriority {
 }
 
 model Task {
+  energy String? @db.VarChar(6)
+  context String? @db.VarChar(10)
   /// B4 estimates: explicit Personal Task category (design|admin|writing|errands).
   category           String?             @db.VarChar(16)
  MeetingTaskLink_task MeetingTaskLink[] @relation("MeetingTaskLink_task_fk")
@@ -822,6 +824,7 @@ model PlanningReview {
 }
 
 model CalendarEvent {
+  captureTargets CaptureItem[]
  Meeting_event Meeting[] @relation("Meeting_event_fk")
  TeamMeeting_Event TeamMeeting[] @relation("TeamMeeting_Event")
  scopedVersions EventRecurrence[] @relation("EventScope")
@@ -1086,6 +1089,8 @@ model LifeArea {
 }
 
 model Goal {
+  targetText String? @db.VarChar(2000)
+  targetHistory GoalTargetRevision[]
  TeamWorkItem TeamWorkItem[]
   noteReferences  Note[]
   id              String   @id @default(uuid()) @db.Uuid
@@ -1451,6 +1456,14 @@ model MoodEntry {
 }
 
 model CaptureItem {
+  origin String? @db.VarChar(12)
+  snoozedUntil DateTime? @db.Timestamptz(3)
+  targetEventId String? @db.Uuid
+  targetEvent CalendarEvent? @relation(fields: [spaceId, targetEventId], references: [spaceId, id], onDelete: NoAction, onUpdate: NoAction)
+  targetReminderId String? @db.Uuid
+  targetReminder Reminder? @relation(fields: [spaceId, targetReminderId], references: [spaceId, id], onDelete: NoAction, onUpdate: NoAction)
+  targetBrainDumpPageId String? @db.Uuid
+  targetBrainDumpPage BrainDumpPage? @relation(fields: [spaceId, targetBrainDumpPageId], references: [spaceId, id], onDelete: NoAction, onUpdate: NoAction)
   targetTransactionId String?       @unique @db.Uuid
   targetTransaction   Transaction?  @relation("CaptureFinanceTarget", fields: [spaceId, targetTransactionId], references: [spaceId, id], onDelete: NoAction)
   financeSource       Transaction?  @relation("FinanceCaptureSource")
@@ -1726,6 +1739,7 @@ model SavingsGoal {
 }
 
 model Reminder {
+  captureTargets CaptureItem[]
   habitId String? @db.Uuid
   habit Habit? @relation(fields: [spaceId,habitId], references: [spaceId,id], onDelete: Cascade, onUpdate: NoAction)
   @@index([spaceId,habitId])
@@ -6978,6 +6992,7 @@ model CompanyRoomBookingTitle {
  updatedAt DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(3)
 }
 model BrainDumpPage {
+  captureTargets CaptureItem[]
  id String @id @db.Uuid
  spaceId String @db.Uuid
  day DateTime @db.Date
@@ -9228,4 +9243,16 @@ model SystemEmailObservation {
  @@index([sourceKind,sourceId,createdAt])
  @@index([userId,createdAt])
  @@index([createdAt,id])
+}
+
+model GoalTargetRevision {
+ id String @id @default(uuid()) @db.Uuid
+ spaceId String @db.Uuid
+ goalId String @db.Uuid
+ goal Goal @relation(fields: [spaceId, goalId], references: [spaceId, id], onDelete: Cascade, onUpdate: NoAction)
+ revision Int
+ targetText String? @db.VarChar(2000)
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ @@unique([goalId, revision])
+ @@index([spaceId, goalId, createdAt, id])
 }

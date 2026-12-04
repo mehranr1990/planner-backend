@@ -52,7 +52,7 @@ try {
     )
   ).rows;
   // Six P0 Admin identity/audit tables and three P1 bulk/receipt/delivery tables.
-  assert.equal(emptyTables.length, 438); // Diagnostics adds one metadata-only email observation table
+  assert.equal(emptyTables.length, 439); // Diagnostics adds one metadata-only email observation table
   // Required reset capability is restricted to this disposable, newly-created namespace.
   await sandbox.resetOwnedSchema();
   const folder = path.resolve('.tools/migration-check-' + randomUUID());

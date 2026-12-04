@@ -15,6 +15,8 @@ export const TaskPrioritySchema = z.enum([
   'HIGH',
   'URGENT',
 ]);
+export const TaskEnergySchema = z.enum(['LOW', 'MEDIUM', 'HIGH']);
+export const TaskContextSchema = z.enum(['DEEP_WORK', 'ADMIN_WORK']);
 const EditableStatusSchema = z.enum(['OPEN', 'IN_PROGRESS', 'CANCELED']);
 const safeText = (value: string) =>
   !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]/u.test(value);
@@ -35,6 +37,8 @@ const TaskFields = {
   description: TaskDescriptionSchema.nullable().optional(),
   status: EditableStatusSchema.optional(),
   priority: TaskPrioritySchema.optional(),
+  energy: TaskEnergySchema.nullable().optional(),
+  context: TaskContextSchema.nullable().optional(),
   parentTaskId: TaskIdSchema.nullable().optional(),
   plannedStartAt: InstantSchema.nullable().optional(),
   dueAt: InstantSchema.nullable().optional(),
@@ -55,6 +59,8 @@ export const TaskSchema = z.strictObject({
   description: TaskDescriptionSchema.nullable(),
   status: TaskStatusSchema,
   priority: TaskPrioritySchema,
+  energy: TaskEnergySchema.nullable().default(null),
+  context: TaskContextSchema.nullable().default(null),
   parentTaskId: TaskIdSchema.nullable(),
   plannedStartAt: InstantSchema.nullable(),
   dueAt: InstantSchema.nullable(),
@@ -72,6 +78,8 @@ export const TaskReadQuerySchema = z.strictObject({
 export const TaskListQuerySchema = CursorQuerySchema.extend({
   status: TaskStatusSchema.optional(),
   priority: TaskPrioritySchema.optional(),
+  energy: TaskEnergySchema.optional(),
+  context: TaskContextSchema.optional(),
   parentTaskId: TaskIdSchema.optional(),
   rootOnly: z.enum(['true', 'false']).optional(),
   labelId: TaskIdSchema.optional(),
@@ -137,6 +145,8 @@ export const TaskHistoryKindSchema = z.enum([
   'ATTACHMENT_UNBOUND',
 ]);
 export const TaskFieldSchema = z.enum([
+  'energy',
+  'context',
   'title',
   'description',
   'status',
@@ -156,7 +166,7 @@ export const TaskChangeSchema = z.strictObject({
   taskId: TaskIdSchema,
   actorUserId: TaskIdSchema,
   kind: TaskHistoryKindSchema,
-  fields: z.array(TaskFieldSchema).max(13),
+  fields: z.array(TaskFieldSchema).max(15),
   previousRevision: z.number().int().nonnegative(),
   revision: z.number().int().positive(),
   beforeStatus: TaskStatusSchema.nullable(),

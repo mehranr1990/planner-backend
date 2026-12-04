@@ -355,6 +355,7 @@ describe('scoped persistence and API conventions', () => {
       '202611260128_p7_financial_reports',
       '202611270129_registration_email_diagnostics',
       '202611270130_email_subject_erasure',
+      '202612040131_personal_runtime_completion',
     ]);
     for (const sql of [
       '',

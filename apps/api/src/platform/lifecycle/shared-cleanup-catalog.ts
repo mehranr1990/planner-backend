@@ -91,7 +91,8 @@ export const SHARED_CLEANUP_FK_SHA256 =
   // P7 adds four metadata-only cascade references: User, Space, logical AccessScope and AdminUser.
   // Erasure invalidates aggregates and reports; no retained analytics identity blocks deletion.
   // M129 adds User/AdminUser CASCADEs for metadata-only email observations.
-  'fd9bab48ca1951a86b8fd2a9b2d7d79d5219996cfe27f91edc2180e5284f987c';
+  // B03/B05: four scoped references (1,335 total). Capture is erased before Calendar/Reminder/Brain Dump; target history cascades from Goal.
+  'd92ab1ef8bb2f8bbd28f630d158595387f27cfc7b36a5c97a54389e8cb174922';
 export async function assertSharedCleanupCatalog(tx: Prisma.TransactionClient) {
   const rows = await tx.$queryRaw<
     { table: string; name: string; target: string; definition: string }[]

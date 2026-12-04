@@ -87,6 +87,8 @@ function taskRecord(row: DatabaseTask): TaskRecord {
         : { format: 'MARKDOWN', version: 1, content: row.descriptionContent },
     status: row.status,
     priority: row.priority,
+    energy: row.energy as Exclude<TaskRecord['energy'], undefined>,
+    context: row.context as Exclude<TaskRecord['context'], undefined>,
     parentTaskId: row.parentTaskId,
     plannedStartAt: row.plannedStartAt,
     dueAt: row.dueAt,
@@ -110,6 +112,8 @@ function taskData(patch: TaskWrite): Prisma.TaskUncheckedUpdateManyInput {
   }
   if (patch.status !== undefined) data.status = patch.status;
   if (patch.priority !== undefined) data.priority = patch.priority;
+  if (patch.energy !== undefined) data.energy = patch.energy;
+  if (patch.context !== undefined) data.context = patch.context;
   if (patch.parentTaskId !== undefined) data.parentTaskId = patch.parentTaskId;
   if (patch.plannedStartAt !== undefined)
     data.plannedStartAt = patch.plannedStartAt;
@@ -231,6 +235,8 @@ export class ScopedTasksStore
     const key = filter('tasks', {
       status: query.status,
       priority: query.priority,
+      energy: query.energy,
+      context: query.context,
       parentTaskId: query.parentTaskId,
       rootOnly: query.rootOnly === 'true',
       labelId: query.labelId,
@@ -248,6 +254,8 @@ export class ScopedTasksStore
         : { deletedAt: null }),
       ...(query.status ? { status: query.status } : {}),
       ...(query.priority ? { priority: query.priority } : {}),
+      ...(query.energy ? { energy: query.energy } : {}),
+      ...(query.context ? { context: query.context } : {}),
       ...(query.parentTaskId
         ? { parentTaskId: query.parentTaskId }
         : query.rootOnly === 'true'
@@ -490,6 +498,8 @@ export class ScopedTasksStore
         spaceId: this.scope.spaceId,
         createdByUserId: this.scope.actor.userId,
         title: input.title,
+        energy: input.energy ?? null,
+        context: input.context ?? null,
         descriptionContent: input.description?.content ?? null,
         status: input.status ?? 'OPEN',
         priority:

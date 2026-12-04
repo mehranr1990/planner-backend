@@ -1,4 +1,6 @@
 import { CalendarCustodyGraph } from './application/calendar-custody-graph.js';
+import { CaptureCalendar } from './public/capture-calendar.js';
+import { CaptureCalendarRepository } from './infrastructure/capture-calendar.repository.js';
 import { CalendarData } from './public/personal-data.js';
 import { SharedScheduling } from './public/shared-scheduling.js';
 import { SharedSchedulingRepository } from './infrastructure/shared-scheduling.repository.js';
@@ -24,11 +26,14 @@ export class CalendarModule {
         { provide: SharedScheduling, useClass: SharedSchedulingRepository },
         { provide: CalendarData, useClass: CalendarDataRepository },
         CalendarService,
+        CalendarRepository,
+        { provide: CaptureCalendar, useClass: CaptureCalendarRepository },
         { provide: PersonalCapacityCalendar, useExisting: CalendarService },
-        { provide: CALENDAR_REPOSITORY, useClass: CalendarRepository },
+        { provide: CALENDAR_REPOSITORY, useExisting: CalendarRepository },
       ],
       controllers: [CalendarController],
       exports: [
+        CaptureCalendar,
         CalendarCustodyGraph,
         CalendarData,
         PersonalCapacityCalendar,

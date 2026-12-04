@@ -52,6 +52,28 @@ import type {
 import { localParts, retryAt, overdueGraceMs } from '../domain/timing.js';
 @Injectable()
 export class NotificationsRepository extends NotificationsPort {
+  async captureCreate(
+    tx: Prisma.TransactionClient,
+    scope: AuthorizedSpace,
+    input: c.ReminderCreate,
+  ) {
+    const s = this.store(tx, scope);
+    await s.lock();
+    await s.identity();
+    return c.ReminderSchema.parse(await this.create(s, input));
+  }
+  async captureRead(
+    tx: Prisma.TransactionClient,
+    scope: AuthorizedSpace,
+    id: string,
+  ) {
+    const s = this.store(tx, scope);
+    await s.lock();
+    await s.identity();
+    const r = await s.reminder(id);
+    if (r.state !== 'ACTIVE') throw new NotFoundException();
+    return r;
+  }
   constructor(
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,

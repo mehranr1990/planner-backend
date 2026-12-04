@@ -20,6 +20,10 @@ export type GoalQuery = z.infer<typeof c.GoalListQuerySchema>;
 export type ReviewQuery = z.infer<typeof c.GoalReviewQuerySchema>;
 export const GOALS_REPOSITORY = Symbol('GOALS_REPOSITORY');
 export interface GoalsTransaction {
+  targetHistory(
+    id: string,
+    q: PageQuery,
+  ): Promise<z.infer<typeof c.GoalTargetHistorySchema>>;
   timezone(): Promise<string>;
   area(id: string): Promise<Area>;
   areas(q: PageQuery): Promise<{ items: Area[]; nextCursor: string | null }>;

@@ -14,6 +14,8 @@ export type TaskRecord = {
   description: TaskDescription | null;
   status: TaskStatus;
   priority: TaskPriority;
+  energy?: 'LOW' | 'MEDIUM' | 'HIGH' | null;
+  context?: 'DEEP_WORK' | 'ADMIN_WORK' | null;
   parentTaskId: string | null;
   plannedStartAt: Date | null;
   dueAt: Date | null;
@@ -70,6 +72,8 @@ export type ChangeKind =
   | 'ATTACHMENT_BOUND'
   | 'ATTACHMENT_UNBOUND';
 export type TaskField =
+  | 'energy'
+  | 'context'
   | 'title'
   | 'description'
   | 'status'
@@ -107,6 +111,8 @@ export type TaskWrite = Partial<
     | 'description'
     | 'status'
     | 'priority'
+    | 'energy'
+    | 'context'
     | 'parentTaskId'
     | 'plannedStartAt'
     | 'dueAt'

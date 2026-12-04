@@ -192,10 +192,16 @@ export class HabitsService {
     const entries = (await tx.entriesRange([h.id], date, addDays(date))).filter(
       (e) => e.id !== excludedId && e.state === 'RECORDED',
     );
-    if (kind === 'SKIP') {
+    if (kind === 'REST') {
       if (v.status !== 'ACTIVE' || !due(v.schedule, date))
         invalid('NOT_A_DUE_DATE');
-      if (entries.some((e) => e.kind === 'SKIP')) throw new ConflictException();
+      if (entries.some((e) => e.kind === 'REST' || e.kind === 'SKIP'))
+        throw new ConflictException();
+    } else if (kind === 'SKIP') {
+      if (v.status !== 'ACTIVE' || !due(v.schedule, date))
+        invalid('NOT_A_DUE_DATE');
+      if (entries.some((e) => e.kind === 'SKIP' || e.kind === 'REST'))
+        throw new ConflictException();
       if (sum(entries) >= units(v.target)) invalid('DATE_ALREADY_COMPLETED');
     } else {
       this.value(h, value!);
@@ -233,9 +239,9 @@ export class HabitsService {
     if (!active) invalid('HABIT_NOT_STARTED');
     if (active.status === 'ARCHIVED') invalid('HABIT_ARCHIVED');
     const date = input.localDate ?? localDate(now, active.timezone),
-      kind = input.action === 'SKIP' ? 'SKIP' : h.type,
+      kind = input.action === 'LOG' ? h.type : input.action,
       value =
-        kind === 'SKIP'
+        kind === 'SKIP' || kind === 'REST'
           ? null
           : (input.value ??
             (kind === 'CHECKBOX' ? '1' : invalid('VALUE_REQUIRED')));
@@ -274,9 +280,13 @@ export class HabitsService {
             : input.void
               ? 'VOID'
               : 'RECORDED';
-      if (before.kind === 'SKIP' && input.value !== undefined)
+      if (
+        (before.kind === 'SKIP' || before.kind === 'REST') &&
+        input.value !== undefined
+      )
         invalid('SKIP_HAS_NO_VALUE');
-      if (before.kind !== 'SKIP') this.value(h, value!);
+      if (before.kind !== 'SKIP' && before.kind !== 'REST')
+        this.value(h, value!);
       if (state === 'RECORDED')
         await this.entryChecks(
           tx,

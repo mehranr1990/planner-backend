@@ -305,3 +305,29 @@ describe('P1-05 exact measures and deterministic calendar-date streaks', () => {
     );
   });
 });
+
+it('one-off REST keeps partial logs, is streak-neutral, and VOID restores the due-day outcome', () => {
+  const versions = [v()];
+  const records = [
+    entry('2024-01-01', '1'),
+    entry('2024-01-02', '0'),
+    entry('2024-01-02', '0', { kind: 'REST', value: null, id: 'rest' }),
+    entry('2024-01-03', '1'),
+  ];
+  const result = stats(
+    'h',
+    versions,
+    records,
+    '2024-01-01',
+    '2024-01-04',
+    '2024-01-03',
+  );
+  expect(result.currentStreak).toBe(2);
+  expect(result.days[1]!.outcome).toBe('REST');
+  expect(result.completionRate).toEqual({ numerator: 2, denominator: 2 });
+  records[2] = { ...records[2]!, state: 'VOID' };
+  expect(
+    stats('h', versions, records, '2024-01-01', '2024-01-04', '2024-01-03')
+      .currentStreak,
+  ).toBe(1);
+});

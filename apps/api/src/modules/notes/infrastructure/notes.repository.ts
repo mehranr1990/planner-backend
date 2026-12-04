@@ -314,6 +314,13 @@ export class NotesRepository implements NotesPort {
 }
 @Injectable()
 export class PersonalNotesRepository extends PersonalNotes {
+  read(tx: Prisma.TransactionClient, scope: AuthorizedSpace, id: string) {
+    return this.repo.inside(tx, scope, async (work) => {
+      const n = await work.note(id);
+      if (n.state !== 'ACTIVE') throw new NotFoundException();
+      return n;
+    });
+  }
   constructor(
     @Inject(NotesRepository) private readonly repo: NotesRepository,
     @Inject(NotesService) private readonly service: NotesService,

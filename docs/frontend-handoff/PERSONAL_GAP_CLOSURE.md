@@ -1,5 +1,7 @@
 # Personal gap closure — backend handoff
 
+2026-12-04 local additions: see [Personal runtime Client delta](../personal-backend-client-delta.md) for Inbox conversions, Task energy/context, Goal target text, Habit REST and Journal search routing. Use the canonical [OpenAPI](../api/openapi.json) for these additions. Full Account Export is OWNER-DEFERRED / UNRESOLVED.
+
 Batch: P1-GAP-CLOSURE, 2026-11-15. Frontend implementation remains separately
 authorized. Use the regenerated canonical OpenAPI, mirrored in this directory.
 All new operations below require a verified active owner session in Personal

@@ -45,7 +45,7 @@ export async function habitReminderState(
     timezone: schedule.timezone,
     time: reminder.time,
     skip:
-      entries.some((e) => e.kind === 'SKIP') ||
+      entries.some((e) => e.kind === 'SKIP' || e.kind === 'REST') ||
       (reminder.ifNotDone &&
         entries.reduce(
           (total, e) => total + (e.value ? units(e.value.toString()) : 0n),

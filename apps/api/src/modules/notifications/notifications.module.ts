@@ -1,4 +1,6 @@
 import { NotificationCustodyGraph } from './application/notifications-custody-graph.js';
+import { CaptureReminders } from './public/capture-reminders.js';
+import { CaptureRemindersRepository } from './infrastructure/capture-reminders.repository.js';
 import { NotificationsData } from './public/personal-data.js';
 import { SharedWorkNotifications } from './public/shared-work-notifications.js';
 import { SharedWorkNotificationsRepository } from './infrastructure/shared-work-notifications.repository.js';
@@ -38,13 +40,16 @@ export class NotificationsModule {
         },
         { provide: NotificationsData, useClass: NotificationsDataRepository },
         NotificationsService,
+        NotificationsRepository,
+        { provide: CaptureReminders, useClass: CaptureRemindersRepository },
         NotificationWorker,
         JobsService,
         NotificationOutbox,
-        { provide: NotificationsPort, useClass: NotificationsRepository },
+        { provide: NotificationsPort, useExisting: NotificationsRepository },
       ],
       controllers: [NotificationsController],
       exports: [
+        CaptureReminders,
         NotificationCustodyGraph,
         NotificationsData,
         NotificationWorker,

@@ -56,7 +56,8 @@ export class CaptureService {
       this.rev(before, revision);
       if (
         before.state === 'TRIAGED' ||
-        (before.state === 'ARCHIVED' && input.archive !== false)
+        (before.state === 'ARCHIVED' && input.archive !== false) ||
+        (before.state === 'DROPPED' && input.dropped !== false)
       )
         throw new ConflictException();
       const type = input.type ?? before.type,
@@ -69,11 +70,30 @@ export class CaptureService {
         throw new BadRequestException();
       if (voiceFileId && voiceFileId !== before.voiceFileId)
         await tx.voice(voiceFileId);
+      const until =
+        input.snoozedUntil === undefined
+          ? (before.snoozedUntil ?? null)
+          : input.snoozedUntil;
+      if (
+        input.snoozedUntil &&
+        (Date.parse(input.snoozedUntil) <= Date.now() ||
+          Date.parse(input.snoozedUntil) > Date.now() + 366 * 86400000)
+      )
+        throw new BadRequestException();
       const result = await tx.update(before, {
         type,
         text,
         voiceFileId,
-        state: input.archive === true ? 'ARCHIVED' : 'INBOX',
+        state:
+          input.archive === true
+            ? 'ARCHIVED'
+            : input.dropped === true
+              ? 'DROPPED'
+              : until && Date.parse(until) > Date.now()
+                ? 'SNOOZED'
+                : 'INBOX',
+        snoozedUntil:
+          input.archive === true || input.dropped === true ? null : until,
         targetTaskId: null,
         targetNoteId: null,
         targetJournalId: null,
@@ -105,6 +125,7 @@ export class CaptureService {
           text: before.text,
           voiceFileId: before.voiceFileId,
           state: input.action === 'ARCHIVE' ? 'ARCHIVED' : 'TRIAGED',
+          snoozedUntil: null,
           targetTaskId: null,
           targetNoteId: null,
           targetJournalId: null,
@@ -112,6 +133,48 @@ export class CaptureService {
           targetHabitId: null,
         };
         switch (input.action) {
+          case 'APPEND_JOURNAL':
+            data.targetJournalId = (
+              await tx.appendJournal(
+                input.journalId,
+                input.targetRevision,
+                input.content,
+              )
+            ).id;
+            break;
+          case 'CREATE_EVENT':
+            data.targetEventId = (await tx.createEvent(input.event)).id;
+            break;
+          case 'CREATE_REMINDER':
+            data.targetReminderId = (
+              await tx.createReminder(input.reminder)
+            ).id;
+            break;
+          case 'CREATE_BRAIN_DUMP':
+          case 'LINK_BRAIN_DUMP':
+            data.targetBrainDumpPageId = (
+              await tx.brainDump(
+                input.day,
+                input.targetRevision,
+                input.action === 'CREATE_BRAIN_DUMP' ? before.text : undefined,
+              )
+            ).id;
+            break;
+          case 'LINK_TASK':
+          case 'LINK_NOTE':
+          case 'LINK_JOURNAL':
+          case 'LINK_EVENT':
+          case 'LINK_REMINDER': {
+            const kind = input.action.slice(5) as
+              'TASK' | 'NOTE' | 'JOURNAL' | 'EVENT' | 'REMINDER';
+            await tx.link(kind, input.targetId, input.targetRevision);
+            if (kind === 'TASK') data.targetTaskId = input.targetId;
+            if (kind === 'NOTE') data.targetNoteId = input.targetId;
+            if (kind === 'JOURNAL') data.targetJournalId = input.targetId;
+            if (kind === 'EVENT') data.targetEventId = input.targetId;
+            if (kind === 'REMINDER') data.targetReminderId = input.targetId;
+            break;
+          }
           case 'CREATE_TASK':
             data.targetTaskId = (await tx.createTask(input.task)).id;
             break;

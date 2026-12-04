@@ -1123,12 +1123,13 @@ describe('P2-07 authorized Project content and consistent views', () => {
     const job = await db.sharedLifecycleJob.findFirstOrThrow({
       where: { spaceId: pid },
     });
+    const now = Date.now();
     return db.sharedLifecycleJob.update({
       where: { id: job.id },
       data: {
-        effectiveDepartureAt: new Date(Date.now() - 31 * 86400000),
-        recoveryDeadline: new Date(Date.now() - 86400000),
-        nextAt: new Date(Date.now() - 1000),
+        effectiveDepartureAt: new Date(now - 31 * 86400000),
+        recoveryDeadline: new Date(now - 86400000),
+        nextAt: new Date(now - 1000),
       },
     });
   }

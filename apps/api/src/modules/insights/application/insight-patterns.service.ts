@@ -1,4 +1,9 @@
-import { Inject, Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import type { z } from 'zod';
 import * as c from '@mehran/api-contracts';
 import { DatabaseService } from '../../../platform/database/database.service.js';
@@ -9,7 +14,7 @@ import { AnalyticsHabits } from '../../habits/public/index.js';
 import { PersonalJournal } from '../../journal/public/index.js';
 import { SharedTaskWork } from '../../tasks/public/index.js';
 import { MessagingAuthority } from '../../spaces/public/index.js';
-import { wallInstant } from '../../calendar/public/index.js';
+import { dayBoundary } from '../../calendar/public/index.js';
 import { ProductivityTasks } from '../../tasks/public/index.js';
 import { estimateAccuracy } from '../domain/estimates.js';
 type Query = z.infer<typeof c.InsightPatternQuerySchema>;
@@ -60,10 +65,14 @@ export class InsightPatternsService {
   private local(at: Date, timezone: string) {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: timezone,
+      calendar: 'gregory',
+      numberingSystem: 'latn',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
       hourCycle: 'h23',
       weekday: 'short',
     }).formatToParts(at);
@@ -71,6 +80,8 @@ export class InsightPatternsService {
     return {
       day: `${get('year')}-${get('month')}-${get('day')}`,
       hour: Number(get('hour')),
+      minute: Number(get('minute')),
+      second: Number(get('second')),
       weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(
         get('weekday'),
       ),
@@ -86,19 +97,23 @@ export class InsightPatternsService {
     }[] = [];
     let at = start.getTime();
     while (at < end.getTime()) {
+      const l = this.local(new Date(at), timezone);
       const next = Math.min(
         end.getTime(),
         Math.floor(at / 3600000) * 3600000 + 3600000,
+        at +
+          (60 - l.minute) * 60000 -
+          l.second * 1000 -
+          new Date(at).getUTCMilliseconds(),
       );
-      const l = this.local(new Date(at), timezone);
       out.push({ ...l, minutes: (next - at) / 60000 });
       at = next;
     }
     return out;
   }
   private bounds(q: Query) {
-    const start = wallInstant(q.from + 'T00:00', q.timezone),
-      end = wallInstant(addDays(q.to, 1) + 'T00:00', q.timezone);
+    const start = new Date(dayBoundary(q.from, q.timezone)),
+      end = new Date(dayBoundary(addDays(q.to, 1), q.timezone));
     if (!start || !end || q.to < q.from || span(q.from, q.to) > 366)
       throw new BadRequestException({ code: 'INVALID_RANGE' });
     return { start, end };
@@ -186,7 +201,22 @@ export class InsightPatternsService {
         });
       }
       if (q.id === 'time') {
-        const actors = await this.authority.actors(actor);
+        const actors = await this.authority
+          .actors(actor, tx)
+          .catch((error: unknown) => {
+            // Personal Insights must remain usable while optional Shared activation is gated.
+            // PrivacyGate/session/admission denials still propagate unchanged.
+            if (error instanceof ForbiddenException) {
+              const response = error.getResponse();
+              if (
+                typeof response === 'object' &&
+                'code' in response &&
+                response.code === 'SHARED_ACTIVATION_GATED'
+              )
+                return [];
+            }
+            throw error;
+          });
         const kinds = new Map<string, Context>();
         const tally = async (from: Date, to: Date) => {
           const days = Array.from({ length: 7 }, (_, weekday) => ({
@@ -239,8 +269,12 @@ export class InsightPatternsService {
           };
         };
         const current = await tally(start, end);
-        const length = end.getTime() - start.getTime();
-        const previous = await tally(new Date(start.getTime() - length), start);
+        const previous = await tally(
+          new Date(
+            dayBoundary(addDays(q.from, -span(q.from, q.to)), q.timezone),
+          ),
+          start,
+        );
         const prevTotal = contexts.reduce((n, k) => n + previous.totals[k], 0);
         const total = contexts.reduce((n, k) => n + current.totals[k], 0);
         if (total === 0)

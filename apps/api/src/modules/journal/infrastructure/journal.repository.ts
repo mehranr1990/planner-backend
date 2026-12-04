@@ -371,6 +371,44 @@ export class JournalRepository implements JournalPort {
 }
 @Injectable()
 export class PersonalJournalRepository extends PersonalJournal {
+  read(tx: Prisma.TransactionClient, scope: AuthorizedSpace, id: string) {
+    return this.repo.inside(tx, scope, async (work) => {
+      const e = await work.entry(id);
+      if (e.deleted) throw new NotFoundException();
+      return e;
+    });
+  }
+  append(
+    tx: Prisma.TransactionClient,
+    scope: AuthorizedSpace,
+    id: string,
+    revision: number,
+    content: c.JournalCreate['content'],
+  ) {
+    return this.repo.inside(tx, scope, async (work) => {
+      const e = await work.entry(id);
+      if (e.deleted) throw new NotFoundException();
+      if (e.revision !== revision) throw new ConflictException();
+      const combined = c.WritingContentSchema.safeParse({
+        ...e.content,
+        content: e.content.content + '\n\n' + content.content,
+      });
+      if (!combined.success) throw new BadRequestException();
+      const result = await work.append(
+        {
+          title: e.title,
+          content: combined.data,
+          localDate: e.localDate,
+          timezone: e.timezone,
+          kind: e.kind,
+          deleted: false,
+        },
+        e,
+      );
+      await work.audit('JOURNAL_UPDATE', id);
+      return result;
+    });
+  }
   constructor(
     @Inject(JournalRepository) private readonly repo: JournalRepository,
     @Inject(JournalService) private readonly service: JournalService,
@@ -415,6 +453,7 @@ export class PersonalJournalRepository extends PersonalJournal {
         id: v.logicalId,
         revision: v.revision,
         title: v.title,
+        localDate: v.localDate.toISOString().slice(0, 10),
         snippet: searchSnippet(v.content),
         createdAt: v.createdAt.toISOString(),
       }));

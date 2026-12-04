@@ -51,6 +51,7 @@ const goalView = (r: Prisma.GoalGetPayload<object>) => {
     revision: r.revision,
     title: r.title,
     description: r.description,
+    targetText: r.targetText,
     horizon: r.horizon,
     status: r.status,
     lifeAreaId: r.lifeAreaId,
@@ -175,23 +176,59 @@ export class Store implements GoalsTransaction {
     return rows;
   }
   async createGoal(input: c.GoalCreate, timezone: string) {
-    return goalView(
+    const result = goalView(
       await this.tx.goal.create({
         data: {
           ...this.owner(),
           ...input,
+          targetText: input.targetText ?? null,
           timezone,
           startDate: date(input.startDate),
           targetDate: date(input.targetDate),
         },
       }),
     );
+    if (result.targetText !== null)
+      await this.tx.goalTargetRevision.create({
+        data: {
+          spaceId: this.scope.spaceId,
+          goalId: result.id,
+          revision: result.revision,
+          targetText: result.targetText,
+        },
+      });
+    return result;
+  }
+
+  async targetHistory(id: string, q: PageQuery) {
+    const ctx = this.context('goal-target-history', id),
+      limit = Number(q.limit ?? 25);
+    const rows = await this.tx.goalTargetRevision.findMany({
+      where: this.where({
+        goalId: id,
+        ...afterCursor(cursorPosition(this.scope, ctx, q.cursor)),
+      }),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit + 1,
+    });
+    const page = cursorPage(this.scope, ctx, limit, rows);
+    return {
+      ...page,
+      items: page.items.map((r) => ({
+        id: r.id,
+        goalId: r.goalId,
+        revision: r.revision,
+        targetText: r.targetText,
+        recordedAt: r.createdAt.toISOString(),
+      })),
+    };
   }
   async updateGoal(before: c.Goal, input: c.GoalPatch) {
     const next = c.GoalSchema.parse({ ...before, ...input });
     const {
       title,
       description,
+      targetText,
       horizon,
       status,
       lifeAreaId,
@@ -205,6 +242,7 @@ export class Store implements GoalsTransaction {
       data: {
         title,
         description,
+        targetText,
         horizon,
         status,
         lifeAreaId,
@@ -218,6 +256,18 @@ export class Store implements GoalsTransaction {
       },
     });
     if (r.count !== 1) throw new ConflictException();
+    if (
+      input.targetText !== undefined &&
+      input.targetText !== (before.targetText ?? null)
+    )
+      await this.tx.goalTargetRevision.create({
+        data: {
+          spaceId: this.scope.spaceId,
+          goalId: before.id,
+          revision: before.revision + 1,
+          targetText: input.targetText,
+        },
+      });
     return this.goal(before.id);
   }
   async children(goalId: string) {

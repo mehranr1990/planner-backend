@@ -48202,6 +48202,28 @@
                     "type": "string",
                     "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                   },
+                  "energy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["LOW", "MEDIUM", "HIGH"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "context": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "parentTaskId": {
                     "anyOf": [
                       {
@@ -48319,6 +48341,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -48579,6 +48625,26 @@
           },
           {
             "in": "query",
+            "name": "energy",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "enum": ["LOW", "MEDIUM", "HIGH"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "context",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "enum": ["DEEP_WORK", "ADMIN_WORK"]
+            }
+          },
+          {
+            "in": "query",
             "name": "parentTaskId",
             "required": false,
             "schema": {
@@ -48722,6 +48788,30 @@
                           "priority": {
                             "type": "string",
                             "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                          },
+                          "energy": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["LOW", "MEDIUM", "HIGH"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "context": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "parentTaskId": {
                             "anyOf": [
@@ -49024,6 +49114,30 @@
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                     },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "parentTaskId": {
                       "anyOf": [
                         {
@@ -49318,6 +49432,28 @@
                     "type": "string",
                     "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                   },
+                  "energy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["LOW", "MEDIUM", "HIGH"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "context": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "parentTaskId": {
                     "anyOf": [
                       {
@@ -49434,6 +49570,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -49757,6 +49917,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -50083,6 +50267,30 @@
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                     },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "parentTaskId": {
                       "anyOf": [
                         {
@@ -50407,6 +50615,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -50733,6 +50965,30 @@
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                     },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "parentTaskId": {
                       "anyOf": [
                         {
@@ -51029,6 +51285,28 @@
                     "type": "string",
                     "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                   },
+                  "energy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["LOW", "MEDIUM", "HIGH"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "context": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "plannedStartAt": {
                     "anyOf": [
                       {
@@ -51134,6 +51412,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -51463,6 +51765,30 @@
                           "priority": {
                             "type": "string",
                             "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                          },
+                          "energy": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["LOW", "MEDIUM", "HIGH"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "context": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "parentTaskId": {
                             "anyOf": [
@@ -51989,6 +52315,30 @@
                           "type": "string",
                           "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                         },
+                        "energy": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["LOW", "MEDIUM", "HIGH"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "context": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "parentTaskId": {
                           "anyOf": [
                             {
@@ -52394,6 +52744,30 @@
                           "type": "string",
                           "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                         },
+                        "energy": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["LOW", "MEDIUM", "HIGH"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "context": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "parentTaskId": {
                           "anyOf": [
                             {
@@ -52779,6 +53153,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -54105,6 +54503,30 @@
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                     },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "parentTaskId": {
                       "anyOf": [
                         {
@@ -54438,6 +54860,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -54967,6 +55413,30 @@
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                     },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "parentTaskId": {
                       "anyOf": [
                         {
@@ -55301,6 +55771,30 @@
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                     },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "parentTaskId": {
                       "anyOf": [
                         {
@@ -55602,11 +56096,13 @@
                             ]
                           },
                           "fields": {
-                            "maxItems": 13,
+                            "maxItems": 15,
                             "type": "array",
                             "items": {
                               "type": "string",
                               "enum": [
+                                "energy",
+                                "context",
                                 "title",
                                 "description",
                                 "status",
@@ -55871,6 +56367,28 @@
                           "priority": {
                             "type": "string",
                             "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                          },
+                          "energy": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["LOW", "MEDIUM", "HIGH"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "context": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": ["title"],
@@ -55996,6 +56514,28 @@
                                 "MEDIUM",
                                 "HIGH",
                                 "URGENT"
+                              ]
+                            },
+                            "energy": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["LOW", "MEDIUM", "HIGH"]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "context": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             }
                           },
@@ -56257,6 +56797,28 @@
                                       "HIGH",
                                       "URGENT"
                                     ]
+                                  },
+                                  "energy": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["LOW", "MEDIUM", "HIGH"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "context": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": ["title"],
@@ -56496,6 +57058,28 @@
                                 "HIGH",
                                 "URGENT"
                               ]
+                            },
+                            "energy": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["LOW", "MEDIUM", "HIGH"]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "context": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": ["title"],
@@ -56717,6 +57301,28 @@
                           "priority": {
                             "type": "string",
                             "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                          },
+                          "energy": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["LOW", "MEDIUM", "HIGH"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "context": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": ["title"],
@@ -56841,6 +57447,28 @@
                                 "MEDIUM",
                                 "HIGH",
                                 "URGENT"
+                              ]
+                            },
+                            "energy": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["LOW", "MEDIUM", "HIGH"]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "context": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             }
                           },
@@ -58439,6 +59067,28 @@
                         "type": "string",
                         "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
                       },
+                      "energy": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["LOW", "MEDIUM", "HIGH"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "context": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "plannedStartAt": {
                         "anyOf": [
                           {
@@ -58547,6 +59197,30 @@
                     "priority": {
                       "type": "string",
                       "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                    },
+                    "energy": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["LOW", "MEDIUM", "HIGH"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "context": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "parentTaskId": {
                       "anyOf": [
@@ -58868,6 +59542,30 @@
                           "priority": {
                             "type": "string",
                             "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                          },
+                          "energy": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["LOW", "MEDIUM", "HIGH"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "context": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "parentTaskId": {
                             "anyOf": [
@@ -59223,6 +59921,30 @@
                                       "MEDIUM",
                                       "HIGH",
                                       "URGENT"
+                                    ]
+                                  },
+                                  "energy": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["LOW", "MEDIUM", "HIGH"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "context": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "parentTaskId": {
@@ -83182,7 +83904,7 @@
                   "action": {
                     "default": "LOG",
                     "type": "string",
-                    "enum": ["LOG", "SKIP"]
+                    "enum": ["LOG", "SKIP", "REST"]
                   },
                   "value": {
                     "type": "string",
@@ -83243,7 +83965,13 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": ["CHECKBOX", "QUANTITY", "DURATION", "SKIP"]
+                      "enum": [
+                        "CHECKBOX",
+                        "QUANTITY",
+                        "DURATION",
+                        "SKIP",
+                        "REST"
+                      ]
                     },
                     "state": {
                       "type": "string",
@@ -83513,7 +84241,13 @@
                           },
                           "kind": {
                             "type": "string",
-                            "enum": ["CHECKBOX", "QUANTITY", "DURATION", "SKIP"]
+                            "enum": [
+                              "CHECKBOX",
+                              "QUANTITY",
+                              "DURATION",
+                              "SKIP",
+                              "REST"
+                            ]
                           },
                           "state": {
                             "type": "string",
@@ -83744,7 +84478,13 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": ["CHECKBOX", "QUANTITY", "DURATION", "SKIP"]
+                      "enum": [
+                        "CHECKBOX",
+                        "QUANTITY",
+                        "DURATION",
+                        "SKIP",
+                        "REST"
+                      ]
                     },
                     "state": {
                       "type": "string",
@@ -84021,7 +84761,13 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": ["CHECKBOX", "QUANTITY", "DURATION", "SKIP"]
+                      "enum": [
+                        "CHECKBOX",
+                        "QUANTITY",
+                        "DURATION",
+                        "SKIP",
+                        "REST"
+                      ]
                     },
                     "state": {
                       "type": "string",
@@ -84282,7 +85028,13 @@
                           },
                           "kind": {
                             "type": "string",
-                            "enum": ["CHECKBOX", "QUANTITY", "DURATION", "SKIP"]
+                            "enum": [
+                              "CHECKBOX",
+                              "QUANTITY",
+                              "DURATION",
+                              "SKIP",
+                              "REST"
+                            ]
                           },
                           "state": {
                             "type": "string",
@@ -89666,6 +90418,18 @@
                       }
                     ]
                   },
+                  "targetText": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "horizon": {
                     "type": "string",
                     "enum": ["SHORT_TERM", "LONG_TERM"]
@@ -89818,6 +90582,19 @@
                         {
                           "type": "string",
                           "maxLength": 10000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetText": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
                         },
                         {
                           "type": "null"
@@ -90155,6 +90932,19 @@
                               }
                             ]
                           },
+                          "targetText": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "horizon": {
                             "type": "string",
                             "enum": ["SHORT_TERM", "LONG_TERM"]
@@ -90427,6 +91217,19 @@
                         }
                       ]
                     },
+                    "targetText": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "horizon": {
                       "type": "string",
                       "enum": ["SHORT_TERM", "LONG_TERM"]
@@ -90686,6 +91489,18 @@
                       }
                     ]
                   },
+                  "targetText": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "horizon": {
                     "type": "string",
                     "enum": ["SHORT_TERM", "LONG_TERM"]
@@ -90824,6 +91639,19 @@
                         {
                           "type": "string",
                           "maxLength": 10000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetText": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
                         },
                         {
                           "type": "null"
@@ -91938,6 +92766,19 @@
                         }
                       ]
                     },
+                    "targetText": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "horizon": {
                       "type": "string",
                       "enum": ["SHORT_TERM", "LONG_TERM"]
@@ -92987,6 +93828,19 @@
                         }
                       ]
                     },
+                    "targetText": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "horizon": {
                       "type": "string",
                       "enum": ["SHORT_TERM", "LONG_TERM"]
@@ -93951,6 +94805,19 @@
                         {
                           "type": "string",
                           "maxLength": 10000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetText": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
                         },
                         {
                           "type": "null"
@@ -94977,6 +95844,19 @@
                         {
                           "type": "string",
                           "maxLength": 10000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetText": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
                         },
                         {
                           "type": "null"
@@ -96847,6 +97727,183 @@
                           "reflection",
                           "snapshot",
                           "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["items", "nextCursor"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard safe error; missing/foreign resources are 404; stale revisions are 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard safe error; missing/foreign resources are 404; stale revisions are 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard safe error; missing/foreign resources are 404; stale revisions are 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard safe error; missing/foreign resources are 404; stale revisions are 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard safe error; missing/foreign resources are 404; stale revisions are 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard safe error; missing/foreign resources are 404; stale revisions are 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard safe error; missing/foreign resources are 404; stale revisions are 409.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/goals/{id}/target-history": {
+      "get": {
+        "operationId": "goals_get_goals__id__target_history",
+        "tags": ["goals"],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^(?:[1-9]|[1-9][0-9]|100)$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "description": "Owner-only immutable free-text target revisions. Stable cursor pagination; no metric changes.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "goalId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483646
+                          },
+                          "targetText": {
+                            "type": ["string", "null"]
+                          },
+                          "recordedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "goalId",
+                          "revision",
+                          "targetText",
+                          "recordedAt"
                         ],
                         "additionalProperties": false
                       }
@@ -111912,6 +112969,23 @@
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
                 "properties": {
+                  "origin": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "quick-add",
+                          "voice",
+                          "share",
+                          "note",
+                          "brain-dump"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "type": {
                     "type": "string",
                     "enum": [
@@ -112008,7 +113082,90 @@
                     },
                     "state": {
                       "type": "string",
-                      "enum": ["INBOX", "TRIAGED", "ARCHIVED"]
+                      "enum": [
+                        "INBOX",
+                        "TRIAGED",
+                        "ARCHIVED",
+                        "SNOOZED",
+                        "DROPPED"
+                      ]
+                    },
+                    "origin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "quick-add",
+                            "voice",
+                            "share",
+                            "note",
+                            "brain-dump"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "snoozedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetEventId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetReminderId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpPageId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpDay": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "targetTaskId": {
                       "anyOf": [
@@ -112223,7 +113380,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "enum": ["INBOX", "TRIAGED", "ARCHIVED"]
+              "enum": ["INBOX", "TRIAGED", "ARCHIVED", "SNOOZED", "DROPPED"]
             }
           },
           {
@@ -112311,7 +113468,90 @@
                           },
                           "state": {
                             "type": "string",
-                            "enum": ["INBOX", "TRIAGED", "ARCHIVED"]
+                            "enum": [
+                              "INBOX",
+                              "TRIAGED",
+                              "ARCHIVED",
+                              "SNOOZED",
+                              "DROPPED"
+                            ]
+                          },
+                          "origin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "quick-add",
+                                  "voice",
+                                  "share",
+                                  "note",
+                                  "brain-dump"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "snoozedUntil": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "targetEventId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "targetReminderId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "targetBrainDumpPageId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "targetBrainDumpDay": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "targetTaskId": {
                             "anyOf": [
@@ -112569,7 +113809,90 @@
                     },
                     "state": {
                       "type": "string",
-                      "enum": ["INBOX", "TRIAGED", "ARCHIVED"]
+                      "enum": [
+                        "INBOX",
+                        "TRIAGED",
+                        "ARCHIVED",
+                        "SNOOZED",
+                        "DROPPED"
+                      ]
+                    },
+                    "origin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "quick-add",
+                            "voice",
+                            "share",
+                            "note",
+                            "brain-dump"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "snoozedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetEventId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetReminderId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpPageId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpDay": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "targetTaskId": {
                       "anyOf": [
@@ -112825,6 +114148,21 @@
                   },
                   "archive": {
                     "type": "boolean"
+                  },
+                  "dropped": {
+                    "type": "boolean"
+                  },
+                  "snoozedUntil": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -112891,7 +114229,90 @@
                     },
                     "state": {
                       "type": "string",
-                      "enum": ["INBOX", "TRIAGED", "ARCHIVED"]
+                      "enum": [
+                        "INBOX",
+                        "TRIAGED",
+                        "ARCHIVED",
+                        "SNOOZED",
+                        "DROPPED"
+                      ]
+                    },
+                    "origin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "quick-add",
+                            "voice",
+                            "share",
+                            "note",
+                            "brain-dump"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "snoozedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetEventId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetReminderId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpPageId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpDay": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "targetTaskId": {
                       "anyOf": [
@@ -113134,6 +114555,781 @@
                     "properties": {
                       "action": {
                         "type": "string",
+                        "const": "APPEND_JOURNAL"
+                      },
+                      "journalId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "targetRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      },
+                      "content": {
+                        "type": "object",
+                        "properties": {
+                          "format": {
+                            "type": "string",
+                            "const": "MARKDOWN"
+                          },
+                          "version": {
+                            "type": "number",
+                            "const": 1
+                          },
+                          "content": {
+                            "type": "string",
+                            "maxLength": 50000
+                          }
+                        },
+                        "required": ["format", "version", "content"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "journalId",
+                      "targetRevision",
+                      "content"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "LINK_TASK"
+                      },
+                      "targetId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "targetRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      }
+                    },
+                    "required": ["action", "targetId", "targetRevision"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "LINK_NOTE"
+                      },
+                      "targetId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "targetRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      }
+                    },
+                    "required": ["action", "targetId", "targetRevision"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "LINK_JOURNAL"
+                      },
+                      "targetId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "targetRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      }
+                    },
+                    "required": ["action", "targetId", "targetRevision"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "LINK_EVENT"
+                      },
+                      "targetId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "targetRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      }
+                    },
+                    "required": ["action", "targetId", "targetRevision"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "LINK_REMINDER"
+                      },
+                      "targetId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "targetRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      }
+                    },
+                    "required": ["action", "targetId", "targetRevision"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "CREATE_EVENT"
+                      },
+                      "event": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "description": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 20000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "schedule": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "ALL_DAY"
+                                  },
+                                  "timezone": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "startDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "endDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "timezone",
+                                  "startDate",
+                                  "endDate"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "TIMED"
+                                  },
+                                  "timezone": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "localStart": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d\\d-\\d\\dT(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  "localEnd": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d\\d-\\d\\dT(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "timezone",
+                                  "localStart",
+                                  "localEnd"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "recurrence": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "default": 1,
+                                "type": "number",
+                                "const": 1
+                              },
+                              "startDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "endDate": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "localTime": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "timezone": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "rule": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "DAILY"
+                                      },
+                                      "interval": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000
+                                      }
+                                    },
+                                    "required": ["kind", "interval"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "WEEKLY"
+                                      },
+                                      "interval": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000
+                                      }
+                                    },
+                                    "required": ["kind", "interval"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "WEEKDAYS"
+                                      },
+                                      "interval": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000
+                                      },
+                                      "weekdays": {
+                                        "minItems": 1,
+                                        "maxItems": 7,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 7
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "interval",
+                                      "weekdays"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "MONTHLY_DATE"
+                                      },
+                                      "interval": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000
+                                      },
+                                      "day": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 31
+                                      }
+                                    },
+                                    "required": ["kind", "interval", "day"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "MONTHLY_NTH"
+                                      },
+                                      "interval": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000
+                                      },
+                                      "weekday": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 7
+                                      },
+                                      "nth": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number",
+                                            "const": -1
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 5
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "interval",
+                                      "weekday",
+                                      "nth"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "YEARLY"
+                                      },
+                                      "interval": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000
+                                      },
+                                      "month": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 12
+                                      },
+                                      "day": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 31
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "interval",
+                                      "month",
+                                      "day"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "INTERVAL"
+                                      },
+                                      "interval": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000
+                                      },
+                                      "unit": {
+                                        "type": "string",
+                                        "enum": ["DAY", "WEEK", "MONTH", "YEAR"]
+                                      }
+                                    },
+                                    "required": ["kind", "interval", "unit"],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              "exclusionDates": {
+                                "maxItems": 1000,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                }
+                              }
+                            },
+                            "required": [
+                              "startDate",
+                              "endDate",
+                              "localTime",
+                              "timezone",
+                              "rule",
+                              "exclusionDates"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["title", "schedule"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["action", "event"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "CREATE_REMINDER"
+                      },
+                      "reminder": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "default": "Reminder",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "body": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "taskId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "taskRevision": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483646
+                          },
+                          "rule": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "number",
+                                    "const": 1
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "ABSOLUTE"
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": ["version", "kind", "at"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "number",
+                                    "const": 1
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "LOCAL"
+                                  },
+                                  "startDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                                  },
+                                  "recurrence": {
+                                    "default": null,
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "version": {
+                                            "type": "number",
+                                            "const": 1
+                                          },
+                                          "frequency": {
+                                            "type": "string",
+                                            "enum": [
+                                              "DAILY",
+                                              "WEEKLY",
+                                              "SELECTED_WEEKDAYS",
+                                              "MONTHLY",
+                                              "YEARLY",
+                                              "INTERVAL"
+                                            ]
+                                          },
+                                          "interval": {
+                                            "default": 1,
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 365
+                                          },
+                                          "weekdays": {
+                                            "default": [],
+                                            "maxItems": 7,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 6
+                                            }
+                                          },
+                                          "until": {
+                                            "default": null,
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "format": "date",
+                                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "count": {
+                                            "default": null,
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 10000
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "exclusions": {
+                                            "default": [],
+                                            "maxItems": 366,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "format": "date",
+                                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                            }
+                                          }
+                                        },
+                                        "required": ["version", "frequency"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "version",
+                                  "kind",
+                                  "startDate",
+                                  "time"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "number",
+                                    "const": 1
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "TASK"
+                                  },
+                                  "field": {
+                                    "type": "string",
+                                    "enum": [
+                                      "DUE_AT",
+                                      "PLANNED_START_AT",
+                                      "SCHEDULED_DATE"
+                                    ]
+                                  },
+                                  "offsetMinutes": {
+                                    "default": 0,
+                                    "type": "integer",
+                                    "minimum": -525600,
+                                    "maximum": 525600
+                                  },
+                                  "localTime": {
+                                    "type": "string",
+                                    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+                                  }
+                                },
+                                "required": ["version", "kind", "field"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "timezoneMode": {
+                            "default": "ACCOUNT",
+                            "type": "string",
+                            "enum": ["FIXED", "ACCOUNT"]
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "channels": {
+                            "default": ["IN_APP"],
+                            "minItems": 1,
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": ["IN_APP", "EMAIL", "WEB_PUSH"]
+                            }
+                          },
+                          "urgent": {
+                            "default": false,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["rule"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["action", "reminder"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "CREATE_BRAIN_DUMP"
+                      },
+                      "day": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "targetRevision": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483646
+                          },
+                          {
+                            "type": "number",
+                            "const": 0
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["action", "day", "targetRevision"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "LINK_BRAIN_DUMP"
+                      },
+                      "day": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "targetRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      }
+                    },
+                    "required": ["action", "day", "targetRevision"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
                         "const": "CREATE_TASK"
                       },
                       "task": {
@@ -113177,6 +115373,28 @@
                           "priority": {
                             "type": "string",
                             "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "URGENT"]
+                          },
+                          "energy": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["LOW", "MEDIUM", "HIGH"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "context": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "parentTaskId": {
                             "anyOf": [
@@ -113403,7 +115621,7 @@
                           "action": {
                             "default": "LOG",
                             "type": "string",
-                            "enum": ["LOG", "SKIP"]
+                            "enum": ["LOG", "SKIP", "REST"]
                           },
                           "value": {
                             "type": "string",
@@ -113492,7 +115710,90 @@
                     },
                     "state": {
                       "type": "string",
-                      "enum": ["INBOX", "TRIAGED", "ARCHIVED"]
+                      "enum": [
+                        "INBOX",
+                        "TRIAGED",
+                        "ARCHIVED",
+                        "SNOOZED",
+                        "DROPPED"
+                      ]
+                    },
+                    "origin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "quick-add",
+                            "voice",
+                            "share",
+                            "note",
+                            "brain-dump"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "snoozedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetEventId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetReminderId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpPageId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "targetBrainDumpDay": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "targetTaskId": {
                       "anyOf": [
@@ -113972,6 +116273,11 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "localDate": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                           }
                         },
                         "required": [
@@ -155394,6 +157700,30 @@
                                           "URGENT"
                                         ]
                                       },
+                                      "energy": {
+                                        "default": null,
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": ["LOW", "MEDIUM", "HIGH"]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "context": {
+                                        "default": null,
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": ["DEEP_WORK", "ADMIN_WORK"]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
                                       "parentTaskId": {
                                         "anyOf": [
                                           {
@@ -156211,7 +158541,8 @@
                                           "CHECKBOX",
                                           "QUANTITY",
                                           "DURATION",
-                                          "SKIP"
+                                          "SKIP",
+                                          "REST"
                                         ]
                                       },
                                       "state": {
@@ -156549,7 +158880,90 @@
                                       },
                                       "state": {
                                         "type": "string",
-                                        "enum": ["INBOX", "TRIAGED", "ARCHIVED"]
+                                        "enum": [
+                                          "INBOX",
+                                          "TRIAGED",
+                                          "ARCHIVED",
+                                          "SNOOZED",
+                                          "DROPPED"
+                                        ]
+                                      },
+                                      "origin": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "quick-add",
+                                              "voice",
+                                              "share",
+                                              "note",
+                                              "brain-dump"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "snoozedUntil": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "date-time",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "targetEventId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "targetReminderId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "targetBrainDumpPageId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "targetBrainDumpDay": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "date",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
                                       },
                                       "targetTaskId": {
                                         "anyOf": [
@@ -157040,6 +159454,37 @@
                                                   "MEDIUM",
                                                   "HIGH",
                                                   "URGENT"
+                                                ]
+                                              },
+                                              "energy": {
+                                                "default": null,
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "LOW",
+                                                      "MEDIUM",
+                                                      "HIGH"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "context": {
+                                                "default": null,
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "DEEP_WORK",
+                                                      "ADMIN_WORK"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
                                                 ]
                                               },
                                               "parentTaskId": {
@@ -157865,7 +160310,8 @@
                                                   "CHECKBOX",
                                                   "QUANTITY",
                                                   "DURATION",
-                                                  "SKIP"
+                                                  "SKIP",
+                                                  "REST"
                                                 ]
                                               },
                                               "state": {
@@ -158206,7 +160652,86 @@
                                                 "enum": [
                                                   "INBOX",
                                                   "TRIAGED",
-                                                  "ARCHIVED"
+                                                  "ARCHIVED",
+                                                  "SNOOZED",
+                                                  "DROPPED"
+                                                ]
+                                              },
+                                              "origin": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "quick-add",
+                                                      "voice",
+                                                      "share",
+                                                      "note",
+                                                      "brain-dump"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "snoozedUntil": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "format": "date-time",
+                                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "targetEventId": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "targetReminderId": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "targetBrainDumpPageId": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "targetBrainDumpDay": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "format": "date",
+                                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
                                                 ]
                                               },
                                               "targetTaskId": {
@@ -158429,6 +160954,37 @@
                                                           "MEDIUM",
                                                           "HIGH",
                                                           "URGENT"
+                                                        ]
+                                                      },
+                                                      "energy": {
+                                                        "default": null,
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "LOW",
+                                                              "MEDIUM",
+                                                              "HIGH"
+                                                            ]
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      },
+                                                      "context": {
+                                                        "default": null,
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "DEEP_WORK",
+                                                              "ADMIN_WORK"
+                                                            ]
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
                                                         ]
                                                       },
                                                       "parentTaskId": {
@@ -159254,7 +161810,8 @@
                                                           "CHECKBOX",
                                                           "QUANTITY",
                                                           "DURATION",
-                                                          "SKIP"
+                                                          "SKIP",
+                                                          "REST"
                                                         ]
                                                       },
                                                       "state": {
@@ -159598,7 +162155,86 @@
                                                         "enum": [
                                                           "INBOX",
                                                           "TRIAGED",
-                                                          "ARCHIVED"
+                                                          "ARCHIVED",
+                                                          "SNOOZED",
+                                                          "DROPPED"
+                                                        ]
+                                                      },
+                                                      "origin": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "quick-add",
+                                                              "voice",
+                                                              "share",
+                                                              "note",
+                                                              "brain-dump"
+                                                            ]
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      },
+                                                      "snoozedUntil": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "format": "date-time",
+                                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      },
+                                                      "targetEventId": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "format": "uuid",
+                                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      },
+                                                      "targetReminderId": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "format": "uuid",
+                                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      },
+                                                      "targetBrainDumpPageId": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "format": "uuid",
+                                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      },
+                                                      "targetBrainDumpDay": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "format": "date",
+                                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
                                                         ]
                                                       },
                                                       "targetTaskId": {

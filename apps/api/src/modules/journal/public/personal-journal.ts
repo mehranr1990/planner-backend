@@ -6,6 +6,18 @@ import type {
   PersonalSearchHit,
 } from '@mehran/api-contracts';
 export abstract class PersonalJournal {
+  abstract read(
+    tx: Prisma.TransactionClient,
+    scope: AuthorizedSpace,
+    id: string,
+  ): Promise<{ id: string; revision: number }>;
+  abstract append(
+    tx: Prisma.TransactionClient,
+    scope: AuthorizedSpace,
+    id: string,
+    revision: number,
+    content: JournalCreate['content'],
+  ): Promise<{ id: string; revision: number }>;
   abstract lock(
     tx: Prisma.TransactionClient,
     scope: AuthorizedSpace,

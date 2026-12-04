@@ -97,7 +97,7 @@ export class CalendarService<Scope extends CalendarIdentity = AuthorizedSpace> {
     )
       fail('RECURRENCE_SCHEDULE_MISMATCH');
   }
-  private async create(
+  async create(
     tx: CalendarTransaction,
     input: c.CalendarEventCreate,
     previousSeriesId?: string,

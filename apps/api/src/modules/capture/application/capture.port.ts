@@ -12,8 +12,36 @@ export type CaptureWrite = Pick<
   | 'targetNoteId'
   | 'targetJournalId'
   | 'targetHabitEntryId'
-> & { targetHabitId: string | null };
+> & {
+  targetHabitId: string | null;
+  snoozedUntil?: string | null;
+  targetEventId?: string | null;
+  targetReminderId?: string | null;
+  targetBrainDumpPageId?: string | null;
+};
 export interface CaptureTransaction {
+  appendJournal(
+    id: string,
+    revision: number,
+    content: c.JournalCreate['content'],
+  ): Promise<{ id: string; revision: number }>;
+  link(
+    kind: 'TASK' | 'NOTE' | 'JOURNAL' | 'EVENT' | 'REMINDER',
+    id: string,
+    revision: number,
+  ): Promise<void>;
+  createEvent(
+    input: c.CalendarEventCreate,
+  ): Promise<{ id: string; revision: number }>;
+  createReminder(
+    input: c.ReminderCreate,
+  ): Promise<{ id: string; revision: number }>;
+  brainDump(
+    day: string,
+    revision: number,
+    text?: string,
+  ): Promise<{ id: string; revision: number }>;
+
   timezone(): Promise<string>;
   capture(id: string): Promise<c.Capture>;
   captures(

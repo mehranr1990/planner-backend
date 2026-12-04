@@ -134,6 +134,12 @@ export class GoalsService {
       },
     );
   }
+  targetHistory(scope: AuthorizedSpace, id: string, q: PageQuery) {
+    return this.repo.run(scope, async (tx) => {
+      await tx.goal(id);
+      return tx.targetHistory(id, q);
+    });
+  }
   get(scope: AuthorizedSpace, id: string) {
     return this.repo.run(scope, (tx) => tx.goal(id));
   }

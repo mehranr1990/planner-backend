@@ -16,6 +16,10 @@ export class CaptureDataRepository extends CaptureData {
         targetHabitId: null,
         targetHabitEntryId: null,
         targetTransactionId: null,
+        targetEventId: null,
+        targetReminderId: null,
+        targetBrainDumpPageId: null,
+        snoozedUntil: null,
       },
     });
   }

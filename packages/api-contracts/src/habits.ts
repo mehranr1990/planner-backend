@@ -120,10 +120,10 @@ export const HabitEntryCreateSchema = z
   .strictObject({
     habitRevision: Revision,
     localDate: PlanningDateSchema.optional(),
-    action: z.enum(['LOG', 'SKIP']).default('LOG'),
+    action: z.enum(['LOG', 'SKIP', 'REST']).default('LOG'),
     value: HabitAmountSchema.optional(),
   })
-  .refine((v) => v.action !== 'SKIP' || v.value === undefined);
+  .refine((v) => v.action === 'LOG' || v.value === undefined);
 export const HabitEntryPatchSchema = z
   .strictObject({
     habitRevision: Revision,
@@ -190,7 +190,7 @@ export const HabitEntrySchema = z.strictObject({
   scheduleId: TaskIdSchema,
   revision: Revision,
   previousRevisionId: TaskIdSchema.nullable(),
-  kind: z.enum(['CHECKBOX', 'QUANTITY', 'DURATION', 'SKIP']),
+  kind: z.enum(['CHECKBOX', 'QUANTITY', 'DURATION', 'SKIP', 'REST']),
   state: z.enum(['RECORDED', 'VOID']),
   localDate: PlanningDateSchema,
   value: HabitAmountSchema.nullable(),

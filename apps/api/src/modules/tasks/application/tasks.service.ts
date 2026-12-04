@@ -62,6 +62,8 @@ export function taskView(task: TaskRecord) {
     description: task.description,
     status: task.status,
     priority: task.priority,
+    energy: task.energy ?? null,
+    context: task.context ?? null,
     parentTaskId: task.parentTaskId,
     plannedStartAt: iso(task.plannedStartAt),
     dueAt: iso(task.dueAt),
@@ -224,6 +226,8 @@ export class TasksService {
             ...(task.plannedStartAt ? ['plannedStartAt' as const] : []),
             ...(task.dueAt ? ['dueAt' as const] : []),
             ...(task.scheduledDate ? ['scheduledDate' as const] : []),
+            ...(task.energy ? ['energy' as const] : []),
+            ...(task.context ? ['context' as const] : []),
           ]),
         ]);
         await tx.events('task.created', [task.id]);
@@ -273,6 +277,8 @@ export class TasksService {
             patch.status = input.status;
           }
           if (input.priority !== undefined) patch.priority = input.priority;
+          if (input.energy !== undefined) patch.energy = input.energy;
+          if (input.context !== undefined) patch.context = input.context;
           if (
             input.parentTaskId !== undefined &&
             input.parentTaskId !== before.parentTaskId

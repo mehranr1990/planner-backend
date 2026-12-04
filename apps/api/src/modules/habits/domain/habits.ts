@@ -51,7 +51,7 @@ export type Entry = {
   scheduleId: string;
   revision: number;
   previousRevisionId: string | null;
-  kind: Habit['type'] | 'SKIP';
+  kind: Habit['type'] | 'SKIP' | 'REST';
   state: 'RECORDED' | 'VOID';
   localDate: string;
   value: string | null;
@@ -140,6 +140,7 @@ export function sum(entries: Entry[], date?: string) {
         e.current &&
         e.state === 'RECORDED' &&
         e.kind !== 'SKIP' &&
+        e.kind !== 'REST' &&
         (date === undefined || e.localDate === date),
     )
     .reduce((sum, e) => sum + units(e.value!), 0n);
@@ -175,10 +176,12 @@ export function stats(
     missed = 0,
     pending = 0;
   const totals = new Map<string, bigint>(),
-    skips = new Set<string>();
+    skips = new Set<string>(),
+    rests = new Set<string>();
   for (const e of entries)
     if (e.current && e.state === 'RECORDED') {
-      if (e.kind === 'SKIP') skips.add(e.localDate);
+      if (e.kind === 'REST') rests.add(e.localDate);
+      else if (e.kind === 'SKIP') skips.add(e.localDate);
       else
         totals.set(
           e.localDate,
@@ -189,7 +192,7 @@ export function stats(
     const v = scheduleAt(versions, date),
       total = totals.get(date) ?? 0n;
     let outcome: (typeof days)[number]['outcome'];
-    if (!v || !due(v.schedule, date)) outcome = 'REST';
+    if (!v || !due(v.schedule, date) || rests.has(date)) outcome = 'REST';
     else if (v.status !== 'ACTIVE') outcome = v.status;
     else if (date > asOfDate) outcome = 'UPCOMING';
     else if (skips.has(date)) {
