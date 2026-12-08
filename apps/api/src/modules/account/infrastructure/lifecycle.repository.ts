@@ -995,10 +995,10 @@ export class LifecycleRepository
       });
       if (artifacts.length > 100000) throw new Error('Restore bound exceeded');
       if (
-        !(await this.db.client.$transaction((tx) =>
-          this.files.verifyInventory(
-            tx,
-            artifacts.flatMap((v) => [
+        !(await this.db.client.$transaction(async (tx) =>
+          this.files.verifyInventory(tx, [
+            ...((await this.engagement?.storageReferences(tx)) ?? []),
+            ...artifacts.flatMap((v) => [
               { key: v.objectKey, attempt: null },
               { key: v.objectKey, attempt: v.attemptKey },
               ...retiredArtifacts(v.artifactKeys).flatMap((v) => [
@@ -1006,7 +1006,7 @@ export class LifecycleRepository
                 v,
               ]),
             ]),
-          ),
+          ]),
         ))
       )
         throw new Error('Unknown restored private file');

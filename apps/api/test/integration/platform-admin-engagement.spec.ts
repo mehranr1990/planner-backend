@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { SharedControl } from '../../src/platform/storage/shared-control.js';
+import { PersonalLifecycle } from '../../src/modules/account/public/index.js';
 import { TeamsService } from '../../src/modules/teams/public/index.js';
 import { EngagementDelivery } from '../../src/modules/notifications/public/engagement-delivery.js';
 import { beforeAll, afterAll, it, expect, vi } from 'vitest';
@@ -326,6 +327,25 @@ it('stores scanned private evidence, blocks foreign downloads and keeps referenc
     where: { id: row.id },
     data: { scanEngine: row.scanEngine },
   });
+  // Startup must account for evidence owned outside StoredFile, including
+  // durable staging left by an interrupted request.
+  const lifecycle = app.get(PersonalLifecycle);
+  expect(await lifecycle.verifyControl()).toBe(true);
+  await request(app.getHttpServer()).get('/health/ready').expect(200);
+  const evidence = app.get(EngagementEvidence);
+  const staged = await evidence.stage(
+    [
+      {
+        filename: 'interrupted.txt',
+        mediaType: 'text/plain',
+        content: Buffer.from('Interrupted support upload'),
+      },
+    ],
+    owner.id,
+  );
+  expect(await lifecycle.verifyControl()).toBe(true);
+  await evidence.cleanup(staged);
+  expect(await lifecycle.verifyControl()).toBe(true);
   await app.get(EngagementEvidence).sweep();
   expect(await db.client.p4Evidence.count({ where: { id: row.id } })).toBe(1);
 });

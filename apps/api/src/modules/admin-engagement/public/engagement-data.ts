@@ -26,6 +26,19 @@ export class EngagementData extends PersonalData {
   constructor(@Inject(STORAGE_PORT) private readonly storage: StoragePort) {
     super();
   }
+  /** Durable staging and attached evidence both survive interrupted requests. */
+  async storageReferences(tx: Prisma.TransactionClient) {
+    const rows = await tx.p4Evidence.findMany({
+      select: { objectKey: true, attemptId: true },
+      take: 100001,
+    });
+    if (rows.length > 100000)
+      throw new Error('Support evidence bound exceeded');
+    return rows.flatMap((row) => [
+      { key: row.objectKey, attempt: null },
+      { key: row.objectKey, attempt: row.attemptId },
+    ]);
+  }
   async manifest(
     tx: Prisma.TransactionClient,
     scope: AuthorizedSpace,
