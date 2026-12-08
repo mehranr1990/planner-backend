@@ -1,4 +1,5 @@
 export { MessagingModule } from '../messaging.module.js';
+export { MessagingPersonalAggregation } from '../application/personal-aggregation.js';
 export { MessagingService } from '../application/messaging.service.js';
 export { MessagingMediaModule } from '../messaging-media.module.js';
 export { MessageNoticeWorker } from '../application/message-notice-worker.js';

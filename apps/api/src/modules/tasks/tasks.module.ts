@@ -1,3 +1,4 @@
+import { PersonalTaskAggregation } from './public/personal-aggregation.js';
 import { TaskCustodyGraph } from './application/tasks-custody-graph.js';
 import { TasksData } from './public/personal-data.js';
 import { PersonalTaskTransfer } from './public/personal-transfer.js';
@@ -59,6 +60,7 @@ export class TasksModule {
         storage,
       ],
       providers: [
+        PersonalTaskAggregation,
         TaskCustodyGraph,
         { provide: SharedTasksCleanup, useClass: SharedTasksCleanupRepository },
         {
@@ -94,6 +96,7 @@ export class TasksModule {
         LabelsController,
       ],
       exports: [
+        PersonalTaskAggregation,
         TaskCustodyGraph,
         SharedTasksCleanup,
         PersonalTaskTransfer,

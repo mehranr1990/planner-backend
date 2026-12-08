@@ -259,10 +259,48 @@ export class FilesRepository {
       return true;
     });
   }
-  async markDeleted(scope: AuthorizedSpace, id: string) {
+  async markDeleted(
+    scope: AuthorizedSpace,
+    id: string,
+    requireUnreferenced = false,
+  ) {
     const file = await this.owned(scope, id, true);
     return this.database.client.$transaction(async (tx) => {
       await scope.fence(tx);
+      if (requireUnreferenced) {
+        await tx.$queryRaw`SELECT id FROM "StoredFile" WHERE id=${id}::uuid FOR UPDATE`;
+        // Inspect real FK edges, including file libraries added after this code.
+        // Operational scan/cleanup receipts are not business references.
+        const edges = await tx.$queryRaw<
+          { relation: string; predicate: string }[]
+        >`
+          SELECT con.conrelid::regclass::text AS relation,
+            string_agg(format('r.%I=f.%I',child.attname,parent.attname),' AND ' ORDER BY key.ord) AS predicate
+          FROM pg_constraint con
+          CROSS JOIN LATERAL unnest(con.conkey,con.confkey) WITH ORDINALITY AS key(childnum,parentnum,ord)
+          JOIN pg_attribute child ON child.attrelid=con.conrelid AND child.attnum=key.childnum
+          JOIN pg_attribute parent ON parent.attrelid=con.confrelid AND parent.attnum=key.parentnum
+          WHERE con.contype='f' AND con.confrelid='"StoredFile"'::regclass
+            AND con.conrelid NOT IN ('"StoredFileScan"'::regclass,'"CaptureVoiceCleanup"'::regclass)
+          GROUP BY con.oid,con.conrelid LIMIT 101
+        `;
+        if (edges.length > 100)
+          throw new ConflictException({
+            code: 'FILE_REFERENCE_CATALOG_UNAVAILABLE',
+          });
+        for (const edge of edges) {
+          const rows = await tx.$queryRawUnsafe<{ used: boolean }[]>(
+            'SELECT EXISTS(SELECT 1 FROM ' +
+              edge.relation +
+              ' r JOIN "StoredFile" f ON ' +
+              edge.predicate +
+              ' WHERE f.id=$1::uuid) AS used',
+            id,
+          );
+          if (rows[0]?.used)
+            throw new ConflictException({ code: 'FILE_REFERENCED' });
+        }
+      }
       await tx.storedFile.updateMany({
         where: { ...this.where(scope, id), status: { not: 'DELETED' } },
         data: {
@@ -276,10 +314,11 @@ export class FilesRepository {
       return { file, auditId: audit.id };
     });
   }
-  async stale(scope: AuthorizedSpace, cutoff: Date) {
+  async stale(scope: AuthorizedSpace, cutoff: Date, onlyId?: string) {
     return this.database.client.storedFile.findMany({
       where: scopedWhere(scope, {
         ownerUserId: scope.actor.userId,
+        ...(onlyId ? { id: onlyId } : {}),
         purgedAt: null,
         OR: [
           { status: 'INITIATED', uploadExpiresAt: { lt: cutoff } },

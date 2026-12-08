@@ -1,5 +1,6 @@
 import { EmailDiagnosticsService } from '../../src/modules/admin-management/email-diagnostics.service.js';
 import 'reflect-metadata';
+import { CalendarAggregation } from '../../src/modules/personal-aggregation/calendar-aggregation.service.js';
 import {
   beforeAll,
   beforeEach,
@@ -996,6 +997,41 @@ describe('P5-05 meetings decisions and announcements', () => {
       expect(m.sourceId).toBe(source.id);
       expect(m.kind).toBe(kind);
       expect(m.event.id).toBeTruthy();
+      const aggregation = app.get(CalendarAggregation),
+        q = c.UnifiedCalendarQuerySchema.parse({
+          from: '2026-12-01',
+          to: '2026-12-02',
+          timezone: 'UTC',
+          sourceKind: kind,
+          contextId: source.id,
+        });
+      const projected = await aggregation.read(owner.actor, q);
+      expect(projected.items.map((i) => i.resourceId)).toEqual([m.id]);
+      expect(projected.items[0]).toMatchObject({
+        kind: 'MEETING',
+        source: { kind, contextId: source.id },
+        occurrence: { resourceId: m.event.id },
+      });
+      expect((await aggregation.read(outsider.actor, q)).items).toEqual([]);
+      await meetings.patch(
+        owner.actor,
+        m.id,
+        m.revision,
+        {
+          event: {
+            schedule: {
+              kind: 'TIMED',
+              timezone: 'UTC',
+              localStart: '2026-12-01T10:00',
+              localEnd: '2026-12-01T11:00',
+            },
+          },
+        },
+        randomUUID(),
+      );
+      expect((await aggregation.workload(owner.actor, q)).reservedMinutes).toBe(
+        60,
+      );
       await expect(meetings.get(outsider.actor, m.id)).rejects.toThrow();
     },
   );

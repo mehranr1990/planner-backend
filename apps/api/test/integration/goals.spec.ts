@@ -87,10 +87,22 @@ describe('P1-06 goals, source consistency, history and isolation', () => {
           .expect(200)
       ).body,
     );
-  const progress = async (g: c.Goal) =>
-    c.GoalProgressSchema.parse(
+  const progress = async (g: c.Goal) => {
+    const result = c.GoalProgressSchema.parse(
       (await call(a, 'get', '/goals/' + g.id + '/progress').expect(200)).body,
     );
+    const page = c.UnifiedPersonalPageSchema.parse(
+      (
+        await call(a, 'get', '/me/work/aggregate')
+          .query({ resourceKind: 'GOAL', sourceKind: 'PERSONAL', limit: 100 })
+          .expect(200)
+      ).body,
+    );
+    expect(page.items.find((i) => i.id === g.id)?.progress).toBe(
+      Number(result.percentage),
+    );
+    return result;
+  };
   const nested = async (g: c.Goal, path: string, input: object) => {
     const r = await call(a, 'post', '/goals/' + g.id + '/' + path, g.revision)
       .set('Idempotency-Key', randomUUID())

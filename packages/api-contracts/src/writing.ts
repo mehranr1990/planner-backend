@@ -392,3 +392,21 @@ export const CheckinQuerySchema = CursorQuerySchema.extend({
   ...dates,
   deleted: z.enum(['true', 'false']).optional(),
 }).refine(validRange);
+
+export const VoiceCleanupStatusSchema = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        id: Id,
+        captureId: Id,
+        fileId: Id,
+        state: z.enum(['PENDING', 'RUNNING', 'COMPLETED', 'FAILED']),
+        attempts: z.number().int().min(0).max(5),
+        failureCode: z.string().nullable(),
+        createdAt: z.iso.datetime(),
+        completedAt: z.iso.datetime().nullable(),
+      }),
+    )
+    .max(100),
+  truncated: z.boolean(),
+});

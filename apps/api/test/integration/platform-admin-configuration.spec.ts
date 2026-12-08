@@ -714,6 +714,110 @@ it('applies allowlisted task defaults and scoped upload limits while preserving 
     payload: { value: 104857601 },
   }).expect(400);
 });
+it('C02: disables new Task/file capabilities while preserving current reads and JSON READY completion', async () => {
+  const task = (
+    await post(owner, 'tasks', {
+      title: 'Existing availability fixture',
+    }).expect(201)
+  ).body;
+  const capture = (
+    await post(owner, 'capture', {
+      type: 'DRAFT',
+      text: 'Conversion fixture',
+    }).expect(201)
+  ).body;
+  const tasks = await definition('modules.tasks.enabled', 'PRODUCT');
+  await publish(tasks, {
+    value: true,
+    rules: [{ target: { kind: 'USER', userId: owner.id }, value: false }],
+  });
+  await get(owner, 'tasks/' + task.id).expect(200);
+  await post(owner, 'tasks', { title: 'Disabled fixture' }).expect(403);
+  await post(owner, 'tasks/' + task.id + '/subtasks', {
+    title: 'Disabled child',
+  }).expect(403);
+  await request(app.getHttpServer())
+    .post('/api/v1/capture/' + capture.id + '/triage')
+    .set('Cookie', owner.cookie)
+    .set('Origin', 'http://localhost:3000')
+    .set('If-Match', '"' + capture.revision + '"')
+    .set('Idempotency-Key', randomUUID())
+    .send({
+      action: 'CREATE_TASK',
+      task: { title: 'Disabled indirect creation' },
+    })
+    .expect(403);
+  await post(owner, 'capture', {
+    type: 'DRAFT',
+    text: 'Capture remains independently available',
+  }).expect(201);
+  await publish(await current(tasks.id), { value: true });
+  const file = (
+    await post(owner, 'files/uploads', {
+      filename: 'existing.txt',
+      mimeType: 'text/plain',
+      expectedSize: 3,
+    }).expect(201)
+  ).body;
+  await request(app.getHttpServer())
+    .post('/api/v1/files/' + file.id + '/complete')
+    .set('Cookie', owner.cookie)
+    .set('Origin', 'http://localhost:3000')
+    .set('Content-Type', 'application/octet-stream')
+    .send(Buffer.from('abc'))
+    .expect(200);
+  const files = await definition('modules.files.enabled', 'PRODUCT');
+  await publish(files, {
+    value: true,
+    rules: [{ target: { kind: 'USER', userId: owner.id }, value: false }],
+  });
+  await post(owner, 'files/uploads', {
+    filename: 'disabled.txt',
+    mimeType: 'text/plain',
+    expectedSize: 3,
+  }).expect(403);
+  expect(
+    (await post(owner, 'files/' + file.id + '/complete', {}).expect(200)).body
+      .status,
+  ).toBe('READY');
+  await request(app.getHttpServer())
+    .delete('/api/v1/files/' + file.id)
+    .set('Cookie', owner.cookie)
+    .set('Origin', 'http://localhost:3000')
+    .expect(204);
+  await publish(await current(files.id), { value: true });
+});
+it('C02: applies platform locale only to implicit preferences without overwriting stored or explicit settings', async () => {
+  const locale = await definition('platform.locale', 'SETTING');
+  await db.client.userSettings.update({
+    where: { userId: owner.id },
+    data: { locale: 'en', localeExplicit: false },
+  });
+  await publish(locale, { value: 'fa' });
+  expect((await get(owner, 'me/settings').expect(200)).body.locale).toBe('fa');
+  expect((await get(other, 'me/settings').expect(200)).body.locale).toBe('en');
+  expect(
+    (
+      await db.client.userSettings.findUniqueOrThrow({
+        where: { userId: owner.id },
+      })
+    ).locale,
+  ).toBe('en');
+  const settings = await get(owner, 'me/settings').expect(200);
+  await request(app.getHttpServer())
+    .patch('/api/v1/me/settings')
+    .set('Cookie', owner.cookie)
+    .set('Origin', 'http://localhost:3000')
+    .set('If-Match', settings.headers.etag as string)
+    .send({ locale: 'fa' })
+    .expect(200);
+  await publish(await current(locale.id), { value: 'en' });
+  expect((await get(owner, 'me/settings').expect(200)).body.locale).toBe('fa');
+  await adminPost('definitions/' + locale.id + '/drafts', {
+    revision: (await current(locale.id)).revision,
+    payload: { value: 'unsupported' },
+  }).expect(400);
+});
 it('evaluates Team and Company root scope-type rules through real Workspace authority without joining their members', async () => {
   const version = 'p6-shared-' + randomUUID(),
     rule = {

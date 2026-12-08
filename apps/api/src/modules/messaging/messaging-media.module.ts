@@ -16,6 +16,7 @@ import { MessagingData } from './public/personal-data.js';
 import { MessagingDataRepository } from './application/messaging-data.js';
 import { ConversationLifecycle } from './application/messaging-lifecycle.service.js';
 import { ConversationLifecycleController } from './http/messaging-lifecycle.controller.js';
+import { MessagingPersonalAggregation } from './application/personal-aggregation.js';
 @Module({})
 export class MessagingMediaModule {
   static register(storage: DynamicModule): DynamicModule {
@@ -30,6 +31,7 @@ export class MessagingMediaModule {
         NotificationChannelModule,
       ],
       providers: [
+        MessagingPersonalAggregation,
         ConversationLifecycle,
         MessageMediaService,
         MessageProgressService,
@@ -44,6 +46,7 @@ export class MessagingMediaModule {
         ConversationLifecycleController,
       ],
       exports: [
+        MessagingPersonalAggregation,
         ConversationLifecycle,
         MessageMediaService,
         MessageProgressService,

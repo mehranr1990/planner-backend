@@ -405,5 +405,20 @@ export function writingPaths(): Record<string, Record<string, unknown>> {
       'Cache-Control': { schema: { type: 'string' } },
     },
   };
+  add('/capture/{id}/voice-cleanup', 'get', w.VoiceCleanupStatusSchema, {
+    description:
+      'Owner-only durable Voice cleanup status; no physical paths or orphan inventory.',
+  });
+  add(
+    '/capture/{id}/voice-cleanup/{operationId}/retry',
+    'post',
+    w.VoiceCleanupStatusSchema,
+    {
+      input: z.strictObject({}).optional(),
+      key: true,
+      description:
+        'Resume the exact owner-scoped failed cleanup operation with a stable retry key.',
+    },
+  );
   return paths;
 }

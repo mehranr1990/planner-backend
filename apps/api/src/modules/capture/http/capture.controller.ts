@@ -36,6 +36,7 @@ function versioned<T extends { revision: number }>(res: Response, v: T) {
   res.setHeader('ETag', revisionTag(v.revision));
   return v;
 }
+import { VoiceCleanup } from '../public/voice-cleanup.js';
 import { CaptureService } from '../application/capture.service.js';
 
 @Controller('capture')
@@ -43,8 +44,34 @@ import { CaptureService } from '../application/capture.service.js';
 export class CaptureController {
   constructor(
     @Inject(CaptureService) private readonly service: CaptureService,
+    @Inject(VoiceCleanup) private readonly cleanup: VoiceCleanup,
     @Inject(SpacesService) private readonly spaces: SpacesService,
   ) {}
+  @Get(':id/voice-cleanup') async cleanupStatus(
+    @CurrentActor() actor: RequestActor,
+    @Param('id', idPipe) id: string,
+    @Query(empty) _q: unknown,
+  ) {
+    return this.cleanup.status(await this.spaces.authorizePersonal(actor), id);
+  }
+  @Post(':id/voice-cleanup/:operationId/retry')
+  @HttpCode(200)
+  async retryCleanup(
+    @CurrentActor() actor: RequestActor,
+    @Param('id', idPipe) id: string,
+    @Param('operationId', idPipe) operationId: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body(new ZodValidationPipe(c.EmptyQuerySchema.optional())) _b: unknown,
+    @Query(empty) _q: unknown,
+  ) {
+    if (!key) throw new BadRequestException();
+    return this.cleanup.retry(
+      await this.spaces.authorizePersonal(actor),
+      id,
+      operationId,
+      key,
+    );
+  }
   @Post() async create(
     @CurrentActor() actor: RequestActor,
     @Body(new ZodValidationPipe(c.CaptureCreateSchema)) body: c.CaptureCreate,

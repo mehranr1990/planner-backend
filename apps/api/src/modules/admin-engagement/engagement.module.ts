@@ -1,3 +1,5 @@
+import { EngagementPersonalAggregation } from './public/personal-aggregation.js';
+import { EngagementCatalogs } from './engagement-catalogs.js';
 import { EngagementQueries } from './engagement-queries.js';
 import { EngagementPolicies } from './engagement-policies.js';
 import { EngagementData } from './public/engagement-data.js';
@@ -41,6 +43,8 @@ export class EngagementModule {
         storage,
       ],
       providers: [
+        EngagementPersonalAggregation,
+        EngagementCatalogs,
         EngagementPolicies,
         EngagementQueries,
         EngagementData,
@@ -58,6 +62,7 @@ export class EngagementModule {
       ],
       controllers: [EngagementAdminController, EngagementUserController],
       exports: [
+        EngagementPersonalAggregation,
         EngagementData,
         EngagementWorker,
         SupportInboundRuntime,

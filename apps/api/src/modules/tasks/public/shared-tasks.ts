@@ -3,6 +3,48 @@ import type * as c from '@mehran/api-contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import type { SharedAuthority } from '../../spaces/public/index.js';
 export abstract class SharedTasks {
+  abstract activityProjection(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    scopes: { spaceId: string; scopeId: string }[],
+    q: c.UnifiedProviderQuery,
+    taskIds?: string[],
+  ): Promise<
+    {
+      id: string;
+      spaceId: string;
+      scopeId: string;
+      taskId: string;
+      kind: string;
+      revision: number;
+      createdAt: Date;
+      title: string;
+    }[]
+  >;
+  abstract workflowInbox(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    members: {
+      id: string;
+      spaceId: string;
+      accessId: string;
+      generation: number;
+    }[],
+    after?: string,
+  ): Promise<
+    {
+      id: string;
+      spaceId: string;
+      scopeId: string;
+      taskId: string;
+      title: string;
+      state: string;
+      revision: number;
+      createdAt: Date;
+      expiresAt: Date;
+      actionRequired: boolean;
+    }[]
+  >;
   abstract remove(
     tx: Prisma.TransactionClient,
     a: SharedAuthority,

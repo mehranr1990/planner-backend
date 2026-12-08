@@ -1,3 +1,4 @@
+import { writeAudit } from '../../../platform/audit/audit.service.js';
 import { appendSyncChanges } from '../../../platform/sync/change-feed.js';
 import { CaptureTasks } from '../public/capture-tasks.js';
 import { TasksService } from '../application/tasks.service.js';
@@ -354,16 +355,21 @@ export class ScopedTasksStore
     return label;
   }
   async labels(
-    query: TaskCursorQuery,
+    query: TaskCursorQuery & { archived?: 'true' | 'false' },
     taskId?: string,
   ): Promise<Page<LabelRecord>> {
     if (taskId) await this.task(taskId);
-    const key = filter('labels', taskId ?? null),
+    const key = query.archived
+        ? filter('labels', { taskId: taskId ?? null, archived: query.archived })
+        : filter('labels', taskId ?? null),
       position = cursorPosition(this.scope, key, query.cursor),
       limit = Number(query.limit ?? 25);
     const rows = await this.db.label.findMany({
       where: this.where({
         ...afterCursor(position),
+        ...(query.archived
+          ? { archivedAt: query.archived === 'true' ? { not: null } : null }
+          : {}),
         ...(taskId
           ? { tasks: { some: { taskId, spaceId: this.scope.spaceId } } }
           : {}),
@@ -626,23 +632,38 @@ export class ScopedTasksStore
     });
     if (result.count !== 1) throw new NotFoundException();
   }
-  async insertLabel(name: string) {
-    const label = await this.db.label.create({
-      data: { spaceId: this.scope.spaceId, name },
+  private labelAudit(id: string) {
+    return writeAudit(this.db, {
+      action: 'LABEL_CHANGE',
+      outcome: 'SUCCEEDED',
+      resourceId: id,
+      actorUserId: this.scope.actor.userId,
+      requestId: this.scope.actor.requestId,
+      correlationId: this.scope.actor.correlationId,
     });
+  }
+  async insertLabel(name: string, color?: string | null) {
+    const label = await this.db.label.create({
+      data: { spaceId: this.scope.spaceId, name, color: color ?? null },
+    });
+    await this.labelAudit(label.id);
     await appendSyncChanges(this.db, this.scope, [
       { entity: 'LABEL', resourceId: label.id, revision: label.revision },
     ]);
     return label;
   }
 
-  async updateLabel(label: LabelRecord, name: string) {
+  async updateLabel(
+    label: LabelRecord,
+    patch: { name?: string; color?: string | null; archivedAt?: Date | null },
+  ) {
     const result = await this.db.label.updateMany({
       where: this.where({ id: label.id, revision: label.revision }),
-      data: { name, revision: { increment: 1 } },
+      data: { ...patch, revision: { increment: 1 } },
     });
     if (result.count !== 1) throw new ConflictException();
     const changed = await this.label(label.id);
+    await this.labelAudit(label.id);
     await appendSyncChanges(this.db, this.scope, [
       { entity: 'LABEL', resourceId: changed.id, revision: changed.revision },
     ]);
@@ -650,6 +671,7 @@ export class ScopedTasksStore
   }
   async deleteLabel(id: string) {
     const before = await this.label(id);
+    await this.labelAudit(id);
     await this.db.label.deleteMany({ where: this.where({ id }) });
     await appendSyncChanges(this.db, this.scope, [
       {
@@ -669,6 +691,21 @@ export class ScopedTasksStore
     });
   }
   async setLabel(taskId: string, labelId: string, present: boolean) {
+    if (present && (await this.label(labelId)).archivedAt) {
+      if (
+        await this.db.taskLabel.findUnique({
+          where: {
+            spaceId_taskId_labelId: {
+              spaceId: this.scope.spaceId,
+              taskId,
+              labelId,
+            },
+          },
+        })
+      )
+        return false;
+      throw new ConflictException({ code: 'LABEL_ARCHIVED' });
+    }
     if (present)
       return (
         (
@@ -727,7 +764,13 @@ export class TasksRepository implements TasksPort {
         workspaceId: scope.spaceId,
         clientVersion: 1,
       },
-      { module: 'tasks', operation: 'write' },
+      {
+        module: 'tasks',
+        operation:
+          configurationAction.getStore()?.operation === 'delete'
+            ? 'delete'
+            : 'write',
+      },
     );
     // One personal-space hierarchy writer at a time; never a cross-tenant lock.
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`tasks:${scope.spaceId}`},0))::text`;
@@ -898,6 +941,7 @@ export class CaptureTasksRepository extends CaptureTasks {
     }));
   }
 }
+import { configurationAction } from '../../../platform/configuration/action-context.js';
 import {
   assertRuntimeConfiguration,
   productConfiguration,

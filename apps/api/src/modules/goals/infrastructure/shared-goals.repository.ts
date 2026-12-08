@@ -27,6 +27,65 @@ export class SharedGoalsRepository extends SharedGoals {
   ) {
     super();
   }
+  async scopeProjection(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    scopes: { spaceId: string; scopeId: string }[],
+    after?: string,
+  ) {
+    for (const s of scopes)
+      a.require(tx, s.spaceId, 'task.read', undefined, s.scopeId);
+    if (!scopes.length) return [];
+    const rows = await tx.goal.findMany({
+      where: { OR: scopes, ...(after ? { id: { gt: after } } : {}) },
+      orderBy: { id: 'asc' },
+      take: 2001,
+    });
+    if (rows.length > 2000)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    return rows.map((r) => ({
+      goal: view(r),
+      spaceId: r.spaceId,
+      scopeId: r.scopeId!,
+      targetDate: r.targetDate?.toISOString().slice(0, 10) ?? null,
+      timezone: r.timezone,
+    }));
+  }
+  async periodProjection(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    sources: { spaceId: string; scopeId: string; id: string }[],
+  ) {
+    for (const s of sources)
+      a.require(
+        tx,
+        s.spaceId,
+        'task.read',
+        { kind: 'GOAL', id: s.id },
+        s.scopeId,
+      );
+    if (!sources.length) return new Map();
+    const rows = await tx.goal.findMany({
+      where: { OR: sources },
+      select: { id: true, targetDate: true, timezone: true },
+      take: 2001,
+    });
+    if (rows.length > 2000)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        {
+          targetDate: r.targetDate?.toISOString().slice(0, 10) ?? null,
+          timezone: r.timezone,
+        },
+      ]),
+    );
+  }
   hint(id: string, spaceId: string) {
     return this.location(this.db.client, id, spaceId);
   }

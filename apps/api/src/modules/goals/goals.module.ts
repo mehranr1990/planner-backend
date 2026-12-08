@@ -1,3 +1,4 @@
+import { PersonalGoalAggregation } from './public/personal-aggregation.js';
 import { OwnedGoals } from './application/owned-goals.js';
 import { GoalCustodyGraph } from './application/goals-custody-graph.js';
 import { GoalsData } from './public/personal-data.js';
@@ -40,6 +41,7 @@ export class GoalsModule {
         tasks,
       ],
       providers: [
+        PersonalGoalAggregation,
         GoalCustodyGraph,
         { provide: SharedGoalsCleanup, useClass: SharedGoalsCleanupRepository },
         {
@@ -56,6 +58,7 @@ export class GoalsModule {
       ],
       controllers: [GoalsController, LifeAreasController],
       exports: [
+        PersonalGoalAggregation,
         GoalCustodyGraph,
         GoalsData,
         AnalyticsGoals,

@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { UnifiedPersonalQuerySchema } from '@mehran/api-contracts';
 import {
   beforeAll,
   beforeEach,
@@ -639,6 +641,33 @@ describe('P3-01 independent Teams and explicit Project visibility', () => {
       1,
     );
     await join(p.id, member, 'VIEWER');
+    const goal = await projects.createGoal(
+      owner.actor,
+      p.id,
+      {
+        id: randomUUID(),
+        title: 'One canonical Goal through two Teams',
+        horizon: 'SHORT_TERM',
+        timezone: 'UTC',
+      },
+      randomUUID(),
+    );
+    const projected = await app.get(PersonalAggregation).read(
+      member.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'GOAL',
+        sourceKind: 'PROJECT',
+        contextId: p.id,
+      }),
+    );
+    expect(projected.items.map((i) => i.id)).toEqual([goal.id]);
+    expect(projected.items[0]?.source).toMatchObject({
+      kind: 'PROJECT',
+      projectId: p.id,
+      spaceId: p.id,
+      companyId: null,
+      teamId: null,
+    });
     for (const id of [t.id, other.id])
       expect(
         (await teams.projectList(member.actor, id, page)).items.map(

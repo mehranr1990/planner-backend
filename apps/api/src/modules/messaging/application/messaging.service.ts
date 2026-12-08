@@ -112,6 +112,90 @@ export class MessagingService {
     @Inject(ConversationSources) readonly sources: ConversationSources,
   ) {}
   /** ADR 0067: the conversation bound to an owner source, if any (no authority implied). */
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    const actors = await this.authority.actors(actor);
+    const rows = await this.db.client.conversation.findMany({
+      where: {
+        ...(q.workspaceId ? { spaceId: q.workspaceId } : {}),
+        ...(q.contextId
+          ? {
+              OR: [
+                { id: q.contextId },
+                { scopeId: q.contextId },
+                { sourceId: q.contextId },
+              ],
+            }
+          : {}),
+        ...(q.sourceKind === 'SOCIAL'
+          ? { sourceKind: { not: null } }
+          : q.sourceKind === 'CONVERSATION'
+            ? { kind: { in: ['DM', 'PRIVATE_GROUP'] }, sourceKind: null }
+            : q.sourceKind
+              ? { kind: q.sourceKind }
+              : {}),
+        Members: {
+          some: {
+            state: 'ACTIVE',
+            actorId: { in: actors },
+            hiddenAt: null,
+            archived: false,
+          },
+        },
+        ...(q.after ? { id: { gt: q.after } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take: 201,
+    });
+    if (rows.length > 200)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    const items: c.UnifiedPersonalItem[] = [];
+    for (const row of rows)
+      items.push(
+        await this.operation(actor, row.id, 'messaging.read', async (s) => {
+          const view = await this.view(s),
+            r = s.conv;
+          const kind = r.sourceKind
+            ? 'SOCIAL'
+            : independent(r.kind)
+              ? 'CONVERSATION'
+              : c.UnifiedContextKindSchema.parse(r.kind);
+          return c.unifiedItem({
+            kind,
+            contextId: r.sourceKind
+              ? r.sourceId!
+              : independent(r.kind)
+                ? r.id
+                : r.scopeId,
+            spaceId: r.spaceId,
+            socialGroupId: r.sourceKind === 'SOCIAL_GROUP' ? r.sourceId : null,
+            resourceKind: 'COMMUNICATION',
+            communicationReference: {
+              conversationId: r.id,
+              messageId: null,
+              sequence: null,
+            },
+            id: r.id,
+            title: view.title,
+            revision: view.revision,
+            state: view.writable ? 'WRITABLE' : 'READ_ONLY',
+            path: '/api/v1/conversations/' + r.id,
+            startAt: view.createdAt,
+          });
+        }),
+      );
+    return {
+      items: items
+        .filter((i) => c.unifiedMatches(i, q))
+        .sort((x, y) => x.id.localeCompare(y.id))
+        .slice(0, q.limit + 1),
+      stamp: hash(JSON.stringify(actors)),
+    };
+  }
   async sourcedConversationId(kind: ConversationSourceKind, sourceId: string) {
     return (
       (
@@ -1783,7 +1867,7 @@ export class MessagingService {
     }
     return count;
   }
-  async invitations(actor: RequestActor, q: Page) {
+  async invitations(actor: RequestActor, q: Page, strict = false) {
     const context = 'conversation-invitations',
       stamp = hash('messaging-invitations-v1'),
       after = this.kernel.cursorPosition(
@@ -1818,6 +1902,7 @@ export class MessagingService {
           ),
         );
       } catch (error) {
+        if (strict) throw error;
         if (!hidden(error) && !(error instanceof ConflictException))
           throw error;
       }

@@ -1,3 +1,5 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import * as unified from '@mehran/api-contracts';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { randomUUID, randomBytes, createHmac } from 'node:crypto';
@@ -1339,6 +1341,23 @@ describe('Platform Admin shared Workspace and membership boundaries', () => {
         proof,
       );
       expect(applied.state).toBe('APPLIED');
+      const aggregation = app.get(PersonalAggregation),
+        q = unified.UnifiedPersonalQuerySchema.parse({
+          resourceKind: 'MEMBERSHIP',
+          sourceKind: 'TEAM',
+          contextId: childId,
+          workspaceId: destinationId,
+        });
+      const projected = await aggregation.read(sourceOwner, q);
+      expect(projected.items).toHaveLength(1);
+      expect(projected.items[0]?.source).toMatchObject({
+        kind: 'TEAM',
+        contextId: childId,
+        spaceId: destinationId,
+        companyId: destinationId,
+        parentContextId: parentId,
+      });
+      expect((await aggregation.read(companyOwner, q)).items).toEqual([]);
       await request(app.getHttpServer())
         .post(`/api/v1/teams/${childId}/company-custody/${p.id}/apply`)
         .set('Origin', origin)

@@ -84,6 +84,7 @@ try {
     const rewards = await app
       .get(ConfigurationRuntime)
       .worker('rewards', () => app.get(RewardsPort).consume());
+    const voiceCleanup = await app.get(VoiceCleanup).consume();
     const lifecycle = await app.get(PersonalLifecycle).consume();
     const sharedExit = await app.get(SharedKernel).consumeExit();
     const projectCleanup = await app.get(ProjectCleanupService).consume();
@@ -150,6 +151,7 @@ try {
       adminDelivery ||
       securityAlerts ||
       rewards ||
+      voiceCleanup ||
       lifecycle ||
       sharedExit ||
       projectCleanup ||
@@ -190,6 +192,7 @@ try {
   process.stderr.write('Planner notification worker could not start\n');
   process.exitCode = 1;
 }
+import { VoiceCleanup } from './modules/capture/public/index.js';
 import { ConfigurationCore } from './platform/configuration/configuration-core.js';
 import { ConfigurationMaintenance } from './platform/configuration/maintenance.js';
 import { ConfigurationRuntime } from './platform/configuration/runtime.js';

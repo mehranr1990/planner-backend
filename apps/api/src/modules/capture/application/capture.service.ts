@@ -54,10 +54,13 @@ export class CaptureService {
     return this.repo.run(scope, async (tx) => {
       const before = await tx.capture(id);
       this.rev(before, revision);
+      const voiceDetachOnly =
+        Object.keys(input).length === 1 && input.voiceFileId === null;
       if (
-        before.state === 'TRIAGED' ||
-        (before.state === 'ARCHIVED' && input.archive !== false) ||
-        (before.state === 'DROPPED' && input.dropped !== false)
+        !voiceDetachOnly &&
+        (before.state === 'TRIAGED' ||
+          (before.state === 'ARCHIVED' && input.archive !== false) ||
+          (before.state === 'DROPPED' && input.dropped !== false))
       )
         throw new ConflictException();
       const type = input.type ?? before.type,
@@ -66,7 +69,14 @@ export class CaptureService {
           input.voiceFileId === undefined
             ? before.voiceFileId
             : input.voiceFileId;
-      if (!c.CaptureCreateSchema.safeParse({ type, text, voiceFileId }).success)
+      if (
+        !(
+          type === 'VOICE_MEMO' &&
+          voiceFileId === null &&
+          (before.voiceFileId !== null || before.type === 'VOICE_MEMO')
+        ) &&
+        !c.CaptureCreateSchema.safeParse({ type, text, voiceFileId }).success
+      )
         throw new BadRequestException();
       if (voiceFileId && voiceFileId !== before.voiceFileId)
         await tx.voice(voiceFileId);
@@ -84,8 +94,9 @@ export class CaptureService {
         type,
         text,
         voiceFileId,
-        state:
-          input.archive === true
+        state: voiceDetachOnly
+          ? before.state
+          : input.archive === true
             ? 'ARCHIVED'
             : input.dropped === true
               ? 'DROPPED'
@@ -94,11 +105,11 @@ export class CaptureService {
                 : 'INBOX',
         snoozedUntil:
           input.archive === true || input.dropped === true ? null : until,
-        targetTaskId: null,
-        targetNoteId: null,
-        targetJournalId: null,
-        targetHabitEntryId: null,
-        targetHabitId: null,
+        targetTaskId: before.targetTaskId,
+        targetNoteId: before.targetNoteId,
+        targetJournalId: before.targetJournalId,
+        targetHabitEntryId: before.targetHabitEntryId,
+        targetHabitId: before.targetHabitId,
       });
       await tx.audit('CAPTURE_UPDATE', id);
       return result;

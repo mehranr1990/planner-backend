@@ -1127,6 +1127,11 @@ export class SharedKernel {
   async readableContextHints(
     actor: RequestActor,
     kind: 'PROJECT' | 'TEAM' | 'COMPANY' | 'SOCIAL_GROUP' = 'PROJECT',
+    bound?: {
+      limit: number;
+      contextId?: string | undefined;
+      workspaceId?: string | undefined;
+    },
   ) {
     this.enabled();
     if (!actor.sessionId) throw new ForbiddenException();
@@ -1158,13 +1163,46 @@ export class SharedKernel {
       WHERE ((c.kind=${kind} AND s.kind='ROOT') OR (c.kind='COMPANY' AND d.state IN ('ACTIVE','ARCHIVED') AND ((${kind}='PROJECT' AND d."projectId" IS NOT NULL) OR (${kind}='TEAM' AND d."teamId" IS NOT NULL)))) AND u."userId"=${userId}::uuid AND u.state='ACTIVE' AND a.state='ACTIVE' AND a."memberRole" IS NOT NULL
       AND c.state IN ('ACTIVE','ARCHIVED') AND s.state IN ('ACTIVE','ARCHIVED') AND account."accessClosedAt" IS NULL AND ownaccount."accessClosedAt" IS NULL
       AND (c.kind<>'COMPANY' OR s.id=c."spaceId" OR EXISTS(SELECT 1 FROM "CompanyContextAdmission" binding JOIN "ContextAccess" root ON root.id=binding."rootAccessId" AND root.generation=binding."rootGeneration" WHERE binding."accessId"=a.id AND binding.generation=a.generation AND root."spaceId"=c."spaceId" AND root."scopeId"=c."spaceId" AND root."actorId"=a."actorId" AND root.state='ACTIVE' AND root."memberRole" IS NOT NULL))
-      AND (p."roleDefaults" -> (CASE WHEN a.id=COALESCE(d."primaryOwnerAccessId",c."primaryOwnerAccessId") THEN 'OWNER' ELSE a."memberRole" END)) ? 'task.read' ORDER BY s.id`;
+      AND (p."roleDefaults" -> (CASE WHEN a.id=COALESCE(d."primaryOwnerAccessId",c."primaryOwnerAccessId") THEN 'OWNER' ELSE a."memberRole" END)) ? 'task.read' AND (${bound?.contextId ?? null}::uuid IS NULL OR s.id=${bound?.contextId ?? null}::uuid) AND (${bound?.workspaceId ?? null}::uuid IS NULL OR s."spaceId"=${bound?.workspaceId ?? null}::uuid) ORDER BY s.id LIMIT ${bound?.limit ?? 2147483647}`;
       return {
         ids: rows.map((r) => r.id),
         members: rows,
         stamp: hash(JSON.stringify(rows)),
       };
     });
+  }
+  async aggregationLineage(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    scopes: { spaceId: string; scopeId: string }[],
+  ) {
+    for (const s of scopes)
+      a.require(tx, s.spaceId, 'task.read', undefined, s.scopeId);
+    if (!scopes.length)
+      return new Map<
+        string,
+        { parentContextId: string; companyId: string; teamId: string | null }
+      >();
+    const rows = await tx.domainScopeCustody.findMany({
+      where: { OR: scopes },
+      take: 101,
+    });
+    const parents = await tx.domainScopeCustody.findMany({
+      where: { scopeId: { in: rows.map((r) => r.parentScopeId) } },
+      select: { scopeId: true, teamId: true },
+      take: 101,
+    });
+    const teams = new Map(parents.map((r) => [r.scopeId, r.teamId]));
+    return new Map(
+      rows.map((r) => [
+        r.scopeId,
+        {
+          parentContextId: r.parentScopeId,
+          companyId: r.spaceId,
+          teamId: r.teamId ?? teams.get(r.parentScopeId) ?? null,
+        },
+      ]),
+    );
   }
   cursorPosition(
     context: string,
@@ -1593,8 +1631,16 @@ export class SharedKernel {
       policyVersion: p.version,
     };
   }
-  async workHints(actor: RequestActor, includeGoals = false) {
-    const full = await this.readableContextHints(actor);
+  async workHints(
+    actor: RequestActor,
+    includeGoals = false,
+    bound?: {
+      limit: number;
+      contextId?: string | undefined;
+      workspaceId?: string | undefined;
+    },
+  ) {
+    const full = await this.readableContextHints(actor, 'PROJECT', bound);
     let resources = includeGoals
       ? await this.transaction(
           [actor.userId],
@@ -1617,7 +1663,7 @@ export class SharedKernel {
       JOIN "SharedCustody" c ON c."spaceId"=g."spaceId" JOIN "AccessScope" s ON s.id=g."scopeId"
       WHERE u."userId"=${actor.userId}::uuid AND u.state='ACTIVE' AND a.state='ACTIVE' AND a.generation=g."granteeGeneration"
       AND g."revokedAt" IS NULL AND g."expiresAt">clock_timestamp() AND c.state IN ('ACTIVE','ARCHIVED') AND s.state IN ('ACTIVE','ARCHIVED')
-      ORDER BY g.id`,
+      AND (${bound?.contextId ?? null}::uuid IS NULL OR g."scopeId"=${bound?.contextId ?? null}::uuid) AND (${bound?.workspaceId ?? null}::uuid IS NULL OR g."spaceId"=${bound?.workspaceId ?? null}::uuid) ORDER BY g.id LIMIT ${bound ? 2001 : 2147483647}`,
         )
       : [];
     const candidates = resources;
@@ -1640,6 +1686,7 @@ export class SharedKernel {
         );
         resources.push(r);
       } catch (error) {
+        if (bound) throw error;
         if (
           !(error instanceof NotFoundException) &&
           !(error instanceof ForbiddenException)
@@ -1647,9 +1694,9 @@ export class SharedKernel {
           throw error;
       }
     }
-    const requests: SharedRequest[] = full.ids.map((id) => ({
-      spaceId: id,
-      scopeId: id,
+    const requests: SharedRequest[] = full.members.map((m) => ({
+      spaceId: m.spaceId,
+      scopeId: m.id,
       capability: 'task.read',
       allowArchived: true,
     }));
@@ -2906,6 +2953,7 @@ export class SharedKernel {
       spaceId: request.spaceId,
       scopeId: request.scopeId,
       actorId: sharedActor.id,
+      userId: actor.userId,
       accessId: access.id,
       generation: access.generation,
       role,

@@ -68,6 +68,7 @@ export class MeetingsService {
         select: { id: true },
       });
     return c.MeetingSchema.parse({
+      spaceId: s.spaceId,
       id: s.meeting.id,
       kind: s.kind,
       sourceId: s.kind === 'INDEPENDENT' ? null : s.scopeId,
@@ -434,13 +435,55 @@ export class MeetingsService {
       true,
     );
   }
-  async list(actor: RequestActor, q: Page) {
+  calendarOccurrences(
+    actor: RequestActor,
+    id: string,
+    query: c.CalendarRangeQuery,
+  ) {
+    return this.op.operation(actor, id, 'meeting.read', (s) =>
+      this.op.withAuthority(s, [], async (a) =>
+        c.CalendarViewSchema.parse(
+          await this.calendar.run(s.tx, a, s.actor, s.scopeId, {
+            kind: 'VIEW',
+            query,
+            includeEventIds: [s.meeting.eventId],
+          }),
+        ),
+      ),
+    );
+  }
+  async list(
+    actor: RequestActor,
+    q: Page,
+    sourceFilter?: {
+      kind?: string | undefined;
+      contextId?: string | undefined;
+      workspaceId?: string | undefined;
+    },
+  ) {
     const actors = await this.op.authority.actors(actor),
       stamp = meetingHash(actors.sort()),
-      context = 'meetings',
+      context = sourceFilter
+        ? 'meetings:' + meetingHash(sourceFilter)
+        : 'meetings',
       after = this.op.after(actor, context, stamp, q.cursor);
     const rows = await this.op.db.client.meeting.findMany({
         where: {
+          ...(sourceFilter?.kind ? { kind: sourceFilter.kind } : {}),
+          ...(sourceFilter?.workspaceId
+            ? { spaceId: sourceFilter.workspaceId }
+            : {}),
+          ...(sourceFilter?.contextId
+            ? {
+                OR: [
+                  { kind: 'INDEPENDENT', id: sourceFilter.contextId },
+                  {
+                    kind: { not: 'INDEPENDENT' },
+                    scopeId: sourceFilter.contextId,
+                  },
+                ],
+              }
+            : {}),
           MeetingMember_meeting: {
             some: { actorId: { in: actors }, state: 'ACTIVE' },
           },
@@ -454,6 +497,7 @@ export class MeetingsService {
       try {
         items.push(await this.get(actor, row.id));
       } catch (error) {
+        if (sourceFilter) throw error;
         if (!meetingUnavailable(error)) throw error;
       }
       if (items.length > q.limit) break;
@@ -1283,7 +1327,7 @@ export class MeetingsService {
     }
     return count;
   }
-  async invitations(actor: RequestActor, q: Page) {
+  async invitations(actor: RequestActor, q: Page, strict = false) {
     const actors = await this.op.authority.actors(actor),
       stamp = meetingHash(actors.sort()),
       context = 'meeting-invitations',
@@ -1319,6 +1363,7 @@ export class MeetingsService {
           ),
         );
       } catch (error) {
+        if (strict) throw error;
         if (!meetingUnavailable(error)) throw error;
       }
     }

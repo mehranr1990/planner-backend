@@ -41,7 +41,10 @@ export interface TaskReader {
   ): Promise<Page<ChecklistRecord>>;
   checklistItem(taskId: string, itemId: string): Promise<ChecklistRecord>;
   label(id: string): Promise<LabelRecord>;
-  labels(query: TaskCursorQuery, taskId?: string): Promise<Page<LabelRecord>>;
+  labels(
+    query: TaskCursorQuery & { archived?: 'true' | 'false' },
+    taskId?: string,
+  ): Promise<Page<LabelRecord>>;
   attachments(
     taskId: string,
     query: TaskCursorQuery,
@@ -166,8 +169,11 @@ export interface TaskTransaction extends TaskReader {
     input: ChecklistPatch,
   ): Promise<ChecklistRecord>;
   deleteChecklist(taskId: string, id: string): Promise<void>;
-  insertLabel(name: string): Promise<LabelRecord>;
-  updateLabel(label: LabelRecord, name: string): Promise<LabelRecord>;
+  insertLabel(name: string, color?: string | null): Promise<LabelRecord>;
+  updateLabel(
+    label: LabelRecord,
+    patch: { name?: string; color?: string | null; archivedAt?: Date | null },
+  ): Promise<LabelRecord>;
   deleteLabel(id: string): Promise<void>;
   tasksForLabel(id: string): Promise<TaskNode[]>;
   setLabel(taskId: string, labelId: string, present: boolean): Promise<boolean>;

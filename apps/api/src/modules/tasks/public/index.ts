@@ -17,3 +17,5 @@ export { TasksData } from './personal-data.js';
 export { SharedTaskWork } from './shared-task-work.js';
 
 export { TaskCustodyGraph } from '../application/tasks-custody-graph.js';
+
+export { PersonalTaskAggregation } from './personal-aggregation.js';

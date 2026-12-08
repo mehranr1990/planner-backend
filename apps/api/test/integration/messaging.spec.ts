@@ -1,3 +1,4 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
 import { EmailDiagnosticsService } from '../../src/modules/admin-management/email-diagnostics.service.js';
 import { MessagingExtensionsService } from '../../src/modules/messaging/application/messaging-extensions.service.js';
 import { InvitationMailService } from '../../src/modules/spaces/public/index.js';
@@ -2627,6 +2628,28 @@ describe('P5-01 durable messaging, explicit participation and polling', () => {
           await advanced.timeline(alice.actor, g.id, page, { mentions: true })
         ).items.map((v) => v.id),
       ).toEqual([child]);
+      const aggregate = app.get(PersonalAggregation),
+        q = c.UnifiedPersonalQuerySchema.parse({
+          resourceKind: 'COMMUNICATION',
+          resourceType: 'MESSAGE_ENTRY',
+          sourceKind: 'CONVERSATION',
+          contextId: g.id,
+        });
+      const projected = await aggregate.read(alice.actor, q);
+      expect(projected.items.map((i) => i.id)).toEqual([child]);
+      expect(projected.items[0]).toMatchObject({
+        resourceType: 'MESSAGE_ENTRY',
+        state: 'VISIBLE',
+        communicationReference: {
+          conversationId: g.id,
+          messageId: child,
+          sequence: detail.sequence,
+        },
+      });
+      expect(JSON.stringify(projected)).not.toContain('Thread answer');
+      expect((await aggregate.read(bob.actor, q)).items).toEqual([]);
+      await action(g.id, { action: 'hide', messageId: child }, alice);
+      expect((await aggregate.read(alice.actor, q)).items).toEqual([]);
     });
     it('rejects cross-conversation reply/mention references and rolls all effects back', async () => {
       const a = await group(),
@@ -4414,6 +4437,26 @@ describe('P5-01 durable messaging, explicit participation and polling', () => {
       ).not.toMatch(/endpoint|p256dh|auth|confidential|subscriptionId/);
       await expect(notices.attempts(owner.actor, n.id)).rejects.toThrow();
       expect((await progress.get(alice.actor, g.id)).readThrough).toBe('0');
+      const aggregate = app.get(PersonalAggregation),
+        q = c.UnifiedPersonalQuerySchema.parse({
+          resourceKind: 'NOTIFICATION',
+          resourceType: 'MESSAGE_NOTICE',
+          sourceKind: 'CONVERSATION',
+          contextId: g.id,
+        });
+      const projected = await aggregate.read(alice.actor, q);
+      expect(
+        projected.items.some(
+          (i) =>
+            i.id === n.id && i.communicationReference?.messageId === msg.id,
+        ),
+      ).toBe(true);
+      expect(JSON.stringify(projected)).not.toContain(
+        'Never push this confidential body',
+      );
+      expect(
+        (await aggregate.read(owner.actor, q)).items.some((i) => i.id === n.id),
+      ).toBe(false);
     });
     it('shows pending invitees only their valid invitation', async () => {
       await enable();

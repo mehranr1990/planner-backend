@@ -184,6 +184,56 @@ export class ActivityRuntime {
         groupMember &&
         (await this.can(tx, actor, act.groupId, 'settings.manage', locked));
     }
+    return this.accessView(act, participant, groupMember, groupAdmin);
+  }
+  async accessMany(
+    tx: Tx,
+    actor: RequestActor,
+    activities: ActivityRow[],
+    locked: string[],
+  ) {
+    const participants = new Map(
+      (
+        await tx.socialActivityParticipant.findMany({
+          where: {
+            userId: actor.userId,
+            activityId: { in: activities.map((a) => a.id) },
+          },
+        })
+      ).map((p) => [p.activityId, p]),
+    );
+    const groups = new Map<string, { member: boolean; admin: boolean }>();
+    for (const id of new Set(
+      activities.flatMap((a) => (a.groupId ? [a.groupId] : [])),
+    )) {
+      const member = await this.can(tx, actor, id, 'task.read', locked);
+      groups.set(id, {
+        member,
+        admin:
+          member && (await this.can(tx, actor, id, 'settings.manage', locked)),
+      });
+    }
+    return new Map(
+      activities.map((act) => {
+        const group = act.groupId ? groups.get(act.groupId) : null;
+        return [
+          act.id,
+          this.accessView(
+            act,
+            participants.get(act.id) ?? null,
+            group?.member ?? false,
+            group?.admin ?? false,
+          ),
+        ];
+      }),
+    );
+  }
+  private accessView(
+    act: ActivityRow,
+    participant: ParticipantRow | null,
+    groupMember: boolean,
+    groupAdmin: boolean,
+  ): ActivityAccess {
     // A Group-derived participant loses content access with Group membership;
     // an explicitly invited guest keeps only this Activity (ADR 0051).
     const active =

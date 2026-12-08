@@ -1,3 +1,4 @@
+import { CompanyPersonalAggregation } from './application/company-personal-aggregation.js';
 import { CompanyPolicyWorker } from './application/company-policy-worker.service.js';
 import { CompanyAssetsService } from './application/company-assets.service.js';
 import { CompanyPerformanceService } from './application/company-performance.service.js';
@@ -96,6 +97,7 @@ export class CompaniesModule {
         CompanyFinancialApprovalsService,
         CompanyFinanceRequestsService,
         CompanyGoalsService,
+        CompanyPersonalAggregation,
         CompanyRoomsService,
         CompanyKnowledgePagesService,
         CompanyPaymentRunsService,
@@ -115,6 +117,8 @@ export class CompaniesModule {
         CompanyKnowledgeController,
       ],
       exports: [
+        CompanyPersonalAggregation,
+        CompanyGoalsService,
         CompanyPolicyWorker,
         CompanyCleanupService,
         CompanyLifecycleService,

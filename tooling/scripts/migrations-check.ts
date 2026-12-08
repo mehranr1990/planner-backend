@@ -1,3 +1,4 @@
+import { verifyPersonalFinalUpgrade } from '../testing/personal-final-upgrade.ts';
 import { verifyRegistrationEmailUpgrade } from '../testing/registration-email-upgrade.ts';
 import { verifyAdminP7Upgrade } from '../testing/admin-p7-upgrade.ts';
 import { verifyAdminP6Upgrade } from '../testing/admin-p6-upgrade.ts';
@@ -43,7 +44,7 @@ function migrate(
 // Never reset the configured database. Validate deployed history and replay safety.
 for (const command of ['deploy', 'status']) migrate(url, command);
 
-const sandbox = await migrationSandbox(process.env);
+let sandbox = await migrationSandbox(process.env);
 try {
   migrate(sandbox.url, 'deploy');
   const emptyTables = (
@@ -52,9 +53,10 @@ try {
     )
   ).rows;
   // Six P0 Admin identity/audit tables and three P1 bulk/receipt/delivery tables.
-  assert.equal(emptyTables.length, 439); // Diagnostics adds one metadata-only email observation table
+  assert.equal(emptyTables.length, 443); // Diagnostics adds one metadata-only email observation table
   // Required reset capability is restricted to this disposable, newly-created namespace.
-  await sandbox.resetOwnedSchema();
+  await sandbox.close();
+  sandbox = await migrationSandbox(process.env);
   const folder = path.resolve('.tools/migration-check-' + randomUUID());
   const migrations = path.join(folder, 'migrations');
   fs.mkdirSync(migrations, { recursive: true });
@@ -724,7 +726,7 @@ try {
   );
   assert.equal(history.rows[0].count, names.length);
   process.stdout.write(
-    'PASS: additive review, existing history/status, empty schema, disposable-schema reset, prior-schema upgrade with preserved data, repeat deploy. Configured databases never reset.\n',
+    'PASS: additive review, existing history/status, empty schema, independent disposable schemas, prior-schema upgrade with preserved data, repeat deploy. Configured databases never reset.\n',
   );
 } finally {
   await sandbox.close();
@@ -743,3 +745,5 @@ await verifyAdminP6Upgrade();
 await verifyAdminP7Upgrade();
 
 await verifyRegistrationEmailUpgrade();
+
+await verifyPersonalFinalUpgrade();

@@ -50,6 +50,98 @@ export class SocialActivitiesService {
     @Inject(DmContacts) private readonly contacts: DmContacts,
     @Inject(MessagingService) private readonly messaging: MessagingService,
   ) {}
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    const candidates = await this.rt.context.read(actor, [], async (tx) => {
+      const activityFilter = {
+        ...(q.workspaceId ? { groupId: q.workspaceId } : {}),
+        ...(q.contextId
+          ? { OR: [{ id: q.contextId }, { groupId: q.contextId }] }
+          : {}),
+        ...(q.after ? { id: { gt: q.after } } : {}),
+      };
+      const mine = await tx.socialActivityParticipant.findMany({
+        where: {
+          userId: actor.userId,
+          state: { in: ['ACTIVE', 'INVITED'] },
+          activity: activityFilter,
+        },
+        take: 2001,
+      });
+      if (mine.length > 2000)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      const acts = await tx.socialActivity.findMany({
+        where: {
+          AND: [activityFilter, { id: { in: mine.map((p) => p.activityId) } }],
+          state: { not: 'DELETED' },
+          ...(q.after ? { id: { gt: q.after } } : {}),
+        },
+        take: 2001,
+        orderBy: { id: 'asc' },
+      });
+      return { mine, acts };
+    });
+    const groups = new Map<string | null, typeof candidates.acts>();
+    for (const act of candidates.acts) {
+      const rows = groups.get(act.groupId) ?? [];
+      rows.push(act);
+      groups.set(act.groupId, rows);
+    }
+    if (groups.size > 25)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    const items: c.UnifiedPersonalItem[] = [];
+    for (const [groupId, rows] of groups)
+      await this.rt.run(actor, groupId, [], async (tx, now, locked) => {
+        const current = await tx.socialActivity.findMany({
+          where: { groupId, id: { in: rows.map((r) => r.id) } },
+        });
+        const accessById = await this.rt.accessMany(tx, actor, current, locked);
+        for (const act of current) {
+          const access = accessById.get(act.id)!;
+          if (
+            act.state === 'DELETED' ||
+            !(access.active || access.participant?.state === 'INVITED')
+          )
+            continue;
+          items.push(
+            c.unifiedItem({
+              kind: 'SOCIAL',
+              contextId: groupId ?? act.id,
+              spaceId: groupId,
+              socialGroupId: groupId,
+              resourceKind: 'ACTIVITY',
+              id: act.id,
+              title: act.title,
+              revision: act.revision,
+              state: act.state,
+              path:
+                access.participant?.state === 'INVITED'
+                  ? '/api/v1/social-activities'
+                  : '/api/v1/social-activities/' + act.id,
+              startAt: act.startsAt.toISOString(),
+              endAt: act.endsAt.toISOString(),
+              timezone: act.timezone,
+              actionRequired: access.participant?.state === 'INVITED',
+            }),
+          );
+        }
+      });
+    return {
+      items: items
+        .filter((i) => c.unifiedMatches(i, q))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, q.limit + 1),
+      stamp: socialHash(
+        candidates.mine.map((p) => [p.activityId, p.state, p.revision]),
+      ),
+    };
+  }
   private async summary(
     tx: Tx,
     act: ActivityRow,

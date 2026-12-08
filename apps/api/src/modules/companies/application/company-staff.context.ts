@@ -27,6 +27,18 @@ export class CompanyStaffContext {
     @Inject(CompanyAccess) readonly access: CompanyAccess,
     @Inject(CompaniesService) private readonly companies: CompaniesService,
   ) {}
+  async personalContexts(actor: RequestActor, spaceId: string) {
+    return this.access.read(actor, spaceId, async (ctx) => {
+      const rows = await ctx.tx.$queryRaw<
+        { id: string }[]
+      >`SELECT s.id FROM "AccessScope" s JOIN "ContextAccess" a ON a."spaceId"=s."spaceId" AND a."scopeId"=s.id WHERE s."spaceId"=${spaceId}::uuid AND s.kind IN ('ROOT','DEPARTMENT','UNIT') AND s.state IN ('ACTIVE','ARCHIVED') AND a."actorId"=${ctx.root.actorId}::uuid AND a.state='ACTIVE' AND a."memberRole" IS NOT NULL AND (s.id=s."spaceId" OR EXISTS(SELECT 1 FROM "CompanyContextAdmission" b WHERE b."accessId"=a.id AND b.generation=a.generation AND b."rootAccessId"=${ctx.root.accessId}::uuid AND b."rootGeneration"=${ctx.root.generation})) ORDER BY s.id LIMIT 26`;
+      if (rows.length > 25)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      return rows.map((r) => r.id);
+    });
+  }
   async read<T>(
     actor: RequestActor,
     id: string,

@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { hasInvitationPushIntent } from '../../notifications/public/enqueue-invitation-push.js';
@@ -48,38 +49,48 @@ export class MessageNotices {
     userId: string,
     work: (s: Op) => Promise<T>,
     actor?: RequestActor,
+    additionalActivities: MessageActivity[] = [],
   ) {
-    const sources =
-      activity.kind === 'MESSAGE'
-        ? await this.advanced.dependencies(activity.conversationId)
-        : [];
-    const invitation =
-      activity.kind === 'INVITATION'
-        ? await this.db.client.conversationInvitation.findUnique({
-            where: { id: activity.invitationId! },
-            select: { recipientActorId: true },
-          })
-        : null;
-    const recipients = invitation
-      ? await this.authority.hints([invitation.recipientActorId])
+    const activities = [activity, ...additionalActivities];
+    const sources = activities.some((a) => a.kind === 'MESSAGE')
+      ? await this.advanced.dependencies(activity.conversationId)
       : [];
-    const author = activity.messageId
-      ? await this.db.client.messageEntry.findUnique({
-          where: { id: activity.messageId },
+    const invitations = activities.some((a) => a.kind === 'INVITATION')
+      ? await this.db.client.conversationInvitation.findMany({
+          where: {
+            id: {
+              in: activities.flatMap((a) =>
+                a.invitationId ? [a.invitationId] : [],
+              ),
+            },
+          },
+          select: { recipientActorId: true },
+        })
+      : [];
+    const recipients = await this.authority.hints(
+      invitations.map((i) => i.recipientActorId),
+    );
+    const authors = activities.some((a) => a.messageId)
+      ? await this.db.client.messageEntry.findMany({
+          where: {
+            id: {
+              in: activities.flatMap((a) => (a.messageId ? [a.messageId] : [])),
+            },
+          },
           select: {
             author: { select: { Member: { select: { actorId: true } } } },
           },
         })
-      : null;
-    const senders = author
-      ? await this.authority.hints([author.author.Member.actorId])
       : [];
+    const senders = await this.authority.hints(
+      authors.map((a) => a.author.Member.actorId),
+    );
     return this.base.operation(
       actor ?? { userId, requestId: randomUUID(), correlationId: randomUUID() },
       activity.conversationId,
       'messaging.notice.check',
       async (s) => {
-        if (activity.kind === 'MESSAGE')
+        if (activities.some((a) => a.kind === 'MESSAGE'))
           await this.advanced.validateSources(s, sources);
         return work(s);
       },
@@ -95,6 +106,7 @@ export class MessageNotices {
     actorId: string,
     memberId: string | null,
     generation: number | null,
+    strict = false,
   ) {
     try {
       const userId = await this.authority.user(s.tx, s.conv.spaceId, actorId);
@@ -226,7 +238,7 @@ export class MessageNotices {
         s.now.getTime() <= activity.createdAt.getTime() + 7 * 86400000;
       return { owner, preferences, member, mentioned, pushAllowed, notBefore };
     } catch (error) {
-      if (inaccessible(error)) return null;
+      if (!strict && inaccessible(error)) return null;
       throw error;
     }
   }
@@ -453,6 +465,188 @@ export class MessageNotices {
       revision: notice.revision,
       createdAt: notice.createdAt.toISOString(),
     });
+  }
+  /** Current recipient references, grouped into one fenced operation per conversation. */
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    const actors = await this.authority.actors(actor);
+    const conversation = {
+      ...(q.workspaceId ? { spaceId: q.workspaceId } : {}),
+      ...(q.contextId
+        ? {
+            OR: [
+              { id: q.contextId },
+              { scopeId: q.contextId },
+              { sourceId: q.contextId },
+            ],
+          }
+        : {}),
+      ...(q.sourceKind === 'SOCIAL'
+        ? { sourceKind: { not: null } }
+        : q.sourceKind === 'CONVERSATION'
+          ? { kind: { in: ['DM', 'PRIVATE_GROUP'] }, sourceKind: null }
+          : q.sourceKind
+            ? { kind: q.sourceKind }
+            : {}),
+    };
+    const rows = await this.db.client.messageNotice.findMany({
+      where: {
+        actorId: { in: actors },
+        state: 'PUBLISHED',
+        inApp: true,
+        activity: { conversation },
+        ...(q.after ? { id: { gt: q.after } } : {}),
+      },
+      include: { activity: true },
+      orderBy: { id: 'asc' },
+      take: 2001,
+    });
+    if (rows.length > 2000)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    const groups = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const group = groups.get(row.conversationId) ?? [];
+      group.push(row);
+      groups.set(row.conversationId, group);
+    }
+    if (groups.size > 25)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    const items: c.UnifiedPersonalItem[] = [];
+    for (const notices of groups.values())
+      await this.operation(
+        notices[0]!.activity,
+        actor.userId,
+        async (s) => {
+          const messageIds = notices.flatMap((n) =>
+            n.activity.messageId ? [n.activity.messageId] : [],
+          );
+          const proof = messageIds.length ? await this.base.proof(s) : null;
+          const member = proof
+            ? await this.base.currentMember({ ...s, proof })
+            : null;
+          const entries = member
+            ? await s.tx.messageEntry.findMany({
+                where: {
+                  id: { in: messageIds },
+                  conversationId: s.conv.id,
+                  sequence: { gt: member.historyAfter },
+                  deletedAt: null,
+                  MessageHidden_message: { none: { memberId: member.id } },
+                },
+              })
+            : [];
+          const states = member
+            ? await this.media.referenceStates({ ...s, proof }, member, entries)
+            : new Map<string, string>();
+          const messages = new Map(entries.map((e) => [e.id, e]));
+          const senders = await s.tx.conversationMember.findMany({
+            where: { id: { in: [...new Set(entries.map((e) => e.memberId))] } },
+            select: { id: true, actorId: true },
+          });
+          const allowed = new Map<string, boolean>();
+          for (const sender of senders) {
+            const user = await this.authority.user(
+              s.tx,
+              s.conv.spaceId,
+              sender.actorId,
+            );
+            const times = notices
+              .filter(
+                (n) =>
+                  n.activity.messageId &&
+                  messages.get(n.activity.messageId)?.memberId === sender.id,
+              )
+              .map((n) => n.activity.createdAt);
+            const pair = await this.base.contacts.pair(
+              s.tx,
+              user,
+              actor.userId,
+              s.locked,
+            );
+            for (const time of times)
+              allowed.set(
+                sender.id + ':' + time.toISOString(),
+                !pair.blocked && (!pair.cutoff || time > pair.cutoff),
+              );
+          }
+          for (const notice of notices) {
+            const activity = notice.activity;
+            let sequence: string | null = null;
+            if (activity.kind === 'MESSAGE') {
+              const entry = activity.messageId
+                ? messages.get(activity.messageId)
+                : null;
+              if (
+                !entry ||
+                !member ||
+                member.id !== notice.memberId ||
+                member.generation !== notice.generation ||
+                entry.memberId === member.id ||
+                states.get(entry.id) !== 'VISIBLE' ||
+                !allowed.get(
+                  entry.memberId + ':' + activity.createdAt.toISOString(),
+                )
+              )
+                continue;
+              if (member.hiddenAt || member.archived) continue;
+              sequence = String(entry.sequence);
+            } else if (
+              !(await this.context(
+                s,
+                activity,
+                notice.actorId,
+                notice.memberId,
+                notice.generation,
+                true,
+              ))
+            )
+              continue;
+            const r = s.conv,
+              independent = ['DM', 'PRIVATE_GROUP'].includes(r.kind);
+            const kind = r.sourceKind
+              ? 'SOCIAL'
+              : independent
+                ? 'CONVERSATION'
+                : c.UnifiedContextKindSchema.parse(r.kind);
+            const item = c.unifiedItem({
+              kind,
+              contextId: r.sourceKind
+                ? r.sourceId!
+                : independent
+                  ? r.id
+                  : r.scopeId,
+              spaceId: r.spaceId,
+              socialGroupId:
+                r.sourceKind === 'SOCIAL_GROUP' ? r.sourceId : null,
+              resourceKind: 'NOTIFICATION',
+              resourceType: 'MESSAGE_NOTICE',
+              id: notice.id,
+              state: notice.read ? 'READ' : 'UNREAD',
+              revision: notice.revision,
+              startAt: notice.createdAt.toISOString(),
+              communicationReference: {
+                conversationId: r.id,
+                messageId: activity.messageId,
+                sequence,
+              },
+              path: '/api/v1/messaging-notifications',
+            });
+            if (c.unifiedMatches(item, q)) items.push(item);
+          }
+        },
+        actor,
+        notices.slice(1).map((n) => n.activity),
+      );
+    return {
+      items: items.sort(c.unifiedOrder).slice(0, q.limit + 1),
+      stamp: messageFingerprint(actors.sort()),
+    };
   }
   private async owned(actor: RequestActor, id: string) {
     const actors = await this.authority.actors(actor),

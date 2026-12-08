@@ -62,6 +62,8 @@ import type { Prisma } from '../../generated/prisma/client.js';
 // ADR 0068 (0085) adds one edge (1,148 total): StoredFileScan CASCADEs from its
 // StoredFile, so Shared STORAGE purge and Personal Space erasure remove the
 // verdict with the file row. It references no User, Space or custody content.
+// M133/M135: six reviewed edges. Global catalogs retain historical ticket/reason references;
+// Voice cleanup cascades from its exact Capture/File before Personal Space erasure.
 export const SHARED_CLEANUP_FK_SHA256 =
   // Platform Admin adds ten edges (1,169 total): four independent Admin identity/audit
   // references and six P1 attribution/initiation/receipt/delivery references. Delivery
@@ -92,7 +94,7 @@ export const SHARED_CLEANUP_FK_SHA256 =
   // Erasure invalidates aggregates and reports; no retained analytics identity blocks deletion.
   // M129 adds User/AdminUser CASCADEs for metadata-only email observations.
   // B03/B05: four scoped references (1,335 total). Capture is erased before Calendar/Reminder/Brain Dump; target history cascades from Goal.
-  'd92ab1ef8bb2f8bbd28f630d158595387f27cfc7b36a5c97a54389e8cb174922';
+  '2611345eb8bc98ceaa5e52016c5adb304cb59c7ee5bd0f6a6a85d22d191f4872';
 export async function assertSharedCleanupCatalog(tx: Prisma.TransactionClient) {
   const rows = await tx.$queryRaw<
     { table: string; name: string; target: string; definition: string }[]

@@ -1,3 +1,4 @@
+import { assertRuntimeConfiguration } from '../../configuration/runtime.js';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { APP_CONFIG } from '../../../bootstrap/configuration.module.js';
 import type { AppConfig } from '../../../bootstrap/environment.js';
@@ -22,6 +23,15 @@ export class FileCatalog {
     id: string,
   ): Promise<void> {
     assertFileContentAvailable(this.config);
+    await assertRuntimeConfiguration(
+      tx,
+      {
+        userId: scope.actor.userId,
+        workspaceId: scope.spaceId,
+        clientVersion: 1,
+      },
+      { module: 'files', operation: 'upload' },
+    );
     const rows = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "StoredFile" WHERE "id"=${id}::uuid AND "spaceId"=${scope.spaceId}::uuid
       AND "ownerUserId"=${scope.actor.userId}::uuid AND "status"='READY' FOR SHARE`;

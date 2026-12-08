@@ -483,6 +483,7 @@ const retentionClass = z.strictObject({
   disposalAction: z.enum(['PURGE', 'PSEUDONYMIZE']),
 });
 export const RetentionContextSchema = z.enum([
+  'PERSONAL',
   'PROJECT',
   'TEAM',
   'COMPANY',
@@ -490,7 +491,7 @@ export const RetentionContextSchema = z.enum([
   'MEETING',
   'SOCIAL_GROUP',
 ]);
-export const RetentionPolicySummarySchema = z.strictObject({
+const SharedRetentionPolicySummarySchema = z.strictObject({
   version: z.string(),
   applicableContexts: z.array(RetentionContextSchema),
   marketScope: z.string(),
@@ -503,6 +504,33 @@ export const RetentionPolicySummarySchema = z.strictObject({
   }),
   createdAt: datetime,
 });
+export const PersonalRetentionPolicySchema = z.strictObject({
+  version: z.string(),
+  applicableContexts: z.tuple([z.literal('PERSONAL')]),
+  marketScope: z.literal('OWNER_APPROVED_PERSONAL'),
+  accountDeletionGraceDays: z.literal(7),
+  backupExpiryMaximumDays: z.literal(30),
+  retentionAcknowledgementRequired: z.literal(true),
+  automaticResourceDeletion: z.literal(false),
+  resourceRules: z.array(
+    z.strictObject({
+      resource: z.string(),
+      behavior: z.enum([
+        'RECOVERABLE_DELETE',
+        'SOFT_DELETE',
+        'ARCHIVE',
+        'PERMANENT_DELETE',
+        'NO_DELETE',
+        'STATE_TRANSITION',
+      ]),
+      recoveryDays: z.literal(7).nullable(),
+    }),
+  ),
+});
+export const RetentionPolicySummarySchema = z.union([
+  SharedRetentionPolicySummarySchema,
+  PersonalRetentionPolicySchema,
+]);
 export const RetentionPolicyCatalogSchema = z.strictObject({
   items: z.array(RetentionPolicySummarySchema).max(200),
 });

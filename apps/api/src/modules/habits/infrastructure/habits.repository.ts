@@ -612,6 +612,83 @@ export class HabitsRepository implements HabitsPort {
 
 @Injectable()
 export class GoalHabitsRepository extends GoalHabits {
+  async describeMany(
+    tx: Prisma.TransactionClient,
+    scope: AuthorizedSpace,
+    requests: Array<{ id: string; habitId: string; from: string; to: string }>,
+    now: Date,
+  ) {
+    if (!requests.length) return new Map();
+    if (requests.length > 10000) dense();
+    const ids = [...new Set(requests.map((r) => r.habitId))];
+    const habits = await tx.habit.findMany({
+      where: { spaceId: scope.spaceId, id: { in: ids } },
+      select: { id: true, revision: true },
+      take: 10001,
+    });
+    if (habits.length !== ids.length) throw new NotFoundException();
+    const versions = await tx.habitSchedule.findMany({
+      where: { spaceId: scope.spaceId, habitId: { in: ids } },
+      orderBy: { revision: 'asc' },
+      take: 10001,
+    });
+    const entries = await tx.habitEntry.findMany({
+      where: {
+        spaceId: scope.spaceId,
+        current: true,
+        OR: requests.map((r) => ({
+          habitId: r.habitId,
+          localDate: { gte: date(r.from), lt: date(r.to) },
+        })),
+      },
+      orderBy: [{ localDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: 10001,
+    });
+    if (versions.length > 10000 || entries.length > 10000) dense();
+    const revisions = new Map(habits.map((h) => [h.id, h.revision]));
+    return new Map(
+      requests.map((r) => {
+        const schedules = versions
+            .filter((v) => v.habitId === r.habitId)
+            .map(scheduleView),
+          active = currentSchedule(schedules, now) ?? schedules.at(-1);
+        if (!active) throw new NotFoundException();
+        if (schedules.length > 1000) dense();
+        const observed = entries
+            .filter(
+              (e) =>
+                e.habitId === r.habitId &&
+                e.localDate >= date(r.from) &&
+                e.localDate < date(r.to),
+            )
+            .map(entryView),
+          asOfDate = localDate(now, active.timezone),
+          result = stats(
+            r.habitId,
+            schedules,
+            observed,
+            r.from,
+            r.to,
+            asOfDate,
+          );
+        return [
+          r.id,
+          {
+            id: r.habitId,
+            revision: revisions.get(r.habitId)!,
+            timezone: active.timezone,
+            asOfDate,
+            scheduleIds: schedules.map((v) => v.id),
+            entries: observed.map((e) => ({
+              id: e.revisionId,
+              revision: e.revision,
+            })),
+            ...result.completionRate,
+          },
+        ];
+      }),
+    );
+  }
   constructor(
     @Inject(PlanningPreferences) private readonly account: PlanningPreferences,
   ) {

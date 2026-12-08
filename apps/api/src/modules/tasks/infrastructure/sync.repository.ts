@@ -132,7 +132,9 @@ export class TasksSyncRepository extends TasksSync {
       case 'LABEL_CREATE':
         entity = 'LABEL';
         if (op.baseRevision !== 0) throw new ConflictException();
-        resource = (await service.createLabel(scope, op.body.name)).id;
+        resource = (
+          await service.createLabel(scope, op.body.name, op.body.color)
+        ).id;
         break;
       case 'LABEL_PATCH':
         entity = 'LABEL';
@@ -140,7 +142,7 @@ export class TasksSyncRepository extends TasksSync {
           scope,
           requireId(id),
           op.baseRevision,
-          op.body.name,
+          op.body,
         );
         break;
       case 'LABEL_DELETE':
@@ -218,6 +220,8 @@ export class TasksSyncRepository extends TasksSync {
             data: {
               id,
               name: row.name,
+              color: row.color,
+              archivedAt: row.archivedAt?.toISOString() ?? null,
               revision: row.revision,
               createdAt: row.createdAt.toISOString(),
               updatedAt: row.updatedAt.toISOString(),

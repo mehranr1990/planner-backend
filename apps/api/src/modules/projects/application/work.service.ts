@@ -61,6 +61,341 @@ function rule<T>(work: () => T) {
 }
 @Injectable()
 export class WorkService {
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    const h = await this.kernel.workHints(actor, q.resourceKind === 'GOAL', {
+      limit: 101,
+      contextId: q.contextId,
+      workspaceId: q.workspaceId,
+    });
+    if (h.members.length > 100)
+      throw new BadRequestException({ code: 'AGGREGATION_QUERY_TOO_BROAD' });
+    if (!h.requests.length)
+      return this.kernel.personalWork(actor, async () => ({
+        items: [],
+        stamp: h.stamp,
+      }));
+    return this.kernel.run(
+      actor,
+      { userIds: [], spaceIds: h.spaceIds },
+      h.requests,
+      async (tx, a) => {
+        const items: c.UnifiedPersonalItem[] = [];
+        const projects = await tx.project.findMany({
+          where: { scopeId: { in: h.ids } },
+          select: { id: true, spaceId: true, scopeId: true, title: true },
+        });
+        const names = new Map(projects.map((p) => [p.id, p.title]));
+        if (q.resourceKind === 'ACTIVITY') {
+          const assignments =
+            q.relevance === 'ASSIGNED'
+              ? await this.ownAssignments(tx, a, h, 'ACCEPTED', undefined, {
+                  byTask: true,
+                  limit: 2001,
+                })
+              : undefined;
+          if (assignments && assignments.length > 2000)
+            throw new BadRequestException({
+              code: 'AGGREGATION_QUERY_TOO_BROAD',
+            });
+          const rows = await this.tasks.activityProjection(
+            tx,
+            a,
+            h.members.map((m) => ({ spaceId: m.spaceId, scopeId: m.id })),
+            q,
+            assignments?.map((r) => r.taskId),
+          );
+          for (const r of rows)
+            items.push(
+              c.unifiedItem({
+                kind: 'PROJECT',
+                contextId: r.scopeId,
+                spaceId: r.spaceId,
+                resourceKind: 'ACTIVITY',
+                id: r.id,
+                title: r.title,
+                state: r.kind,
+                revision: r.revision,
+                displayName: names.get(r.scopeId),
+                path: '/api/v1/projects/' + r.scopeId + '/tasks/' + r.taskId,
+                startAt: r.createdAt.toISOString(),
+              }),
+            );
+        } else if (q.resourceKind === 'MEMBERSHIP') {
+          const rows = await tx.contextAccess.findMany({
+            where: { id: { in: h.members.map((m) => m.accessId) } },
+            take: 101,
+          });
+          for (const r of rows)
+            items.push(
+              c.unifiedItem({
+                kind: 'PROJECT',
+                contextId: r.scopeId,
+                spaceId: r.spaceId,
+                resourceKind: 'MEMBERSHIP',
+                id: r.id,
+                state: r.state,
+                revision: r.revision,
+                displayName: names.get(r.scopeId),
+                path: '/api/v1/projects/' + r.scopeId + '/access/me',
+                startAt: r.joinedAt.toISOString(),
+              }),
+            );
+        } else if (q.resourceKind === 'TASK') {
+          const rows = await this.ownAssignments(
+            tx,
+            a,
+            h,
+            'ACCEPTED',
+            undefined,
+            { after: q.after, byTask: true, limit: 2001 },
+          );
+          if (rows.length > 2000)
+            throw new BadRequestException({
+              code: 'AGGREGATION_QUERY_TOO_BROAD',
+            });
+          const byId = new Map(rows.map((r) => [r.taskId, r]));
+          const sources = await this.tasks.project(
+            tx,
+            a,
+            [...byId.values()].map((r) => ({
+              spaceId: r.spaceId,
+              scopeId: r.scopeId,
+              id: r.taskId,
+            })),
+            { limit: 2001, ...(q.after ? { after: q.after } : {}) },
+          );
+          if (sources.length > 2000)
+            throw new BadRequestException({
+              code: 'AGGREGATION_QUERY_TOO_BROAD',
+            });
+          for (const s of sources) {
+            const r = byId.get(s.task.id)!;
+            items.push(
+              c.unifiedItem({
+                kind: 'PROJECT',
+                contextId: r.projectId,
+                spaceId: r.spaceId,
+                resourceKind: 'TASK',
+                id: s.task.id,
+                title: s.task.title,
+                revision: s.task.revision,
+                state: s.task.status,
+                displayName: names.get(r.projectId),
+                companyId: r.spaceId !== r.scopeId ? r.spaceId : null,
+                path: '/api/v1/projects/' + r.projectId + '/tasks/' + s.task.id,
+                taskDates: {
+                  plannedStartAt: s.schedule.plannedStartAt,
+                  dueAt: s.schedule.dueAt,
+                  scheduledDate: s.schedule.scheduledDate,
+                },
+                estimatedMinutes: s.task.estimatedMinutes,
+                dateKind: s.schedule.plannedStartAt
+                  ? 'PLANNED'
+                  : s.schedule.scheduledDate
+                    ? 'SCHEDULED_DATE'
+                    : s.schedule.dueAt
+                      ? 'DUE'
+                      : null,
+                localDate: s.schedule.scheduledDate,
+                startAt: s.schedule.plannedStartAt ?? s.schedule.dueAt,
+              }),
+            );
+          }
+        } else if (q.resourceKind === 'APPROVAL') {
+          const rows = await this.tasks.workflowInbox(
+            tx,
+            a,
+            h.members,
+            q.after,
+          );
+          for (const r of rows)
+            items.push(
+              c.unifiedItem({
+                kind: 'PROJECT',
+                contextId: r.scopeId,
+                spaceId: r.spaceId,
+                resourceKind: 'APPROVAL',
+                id: r.id,
+                title: r.title,
+                revision: r.revision,
+                state: r.state,
+                actionRequired: r.actionRequired,
+                displayName: names.get(r.scopeId),
+                companyId: r.spaceId !== r.scopeId ? r.spaceId : null,
+                path:
+                  '/api/v1/projects/' +
+                  r.scopeId +
+                  '/tasks/' +
+                  r.taskId +
+                  '/workflow/approvals',
+                startAt: r.createdAt.toISOString(),
+                endAt: r.expiresAt.toISOString(),
+              }),
+            );
+        } else if (
+          q.resourceKind === 'ASSIGNMENT' ||
+          q.resourceKind === 'NOTIFICATION'
+        ) {
+          const notices =
+            q.resourceKind === 'NOTIFICATION'
+              ? await this.notifications.list(tx, a, h.ids, null, q.after, 2001)
+              : [];
+          const rows =
+            q.resourceKind === 'ASSIGNMENT'
+              ? await this.ownAssignments(tx, a, h, 'PENDING', undefined, {
+                  after: q.after,
+                  byTask: false,
+                  limit: 2001,
+                })
+              : await tx.taskAssignment.findMany({
+                  where: { id: { in: notices.map((n) => n.assignmentId) } },
+                  take: 2001,
+                });
+          if (rows.length > 2000)
+            throw new BadRequestException({
+              code: 'AGGREGATION_QUERY_TOO_BROAD',
+            });
+          const byTask = new Map(rows.map((r) => [r.taskId, r]));
+          const tasks = await this.tasks.project(
+            tx,
+            a,
+            [...byTask.values()].map((r) => ({
+              spaceId: r.spaceId,
+              scopeId: r.scopeId,
+              id: r.taskId,
+            })),
+            { limit: 2001 },
+          );
+          const available = new Map(tasks.map((t) => [t.task.id, t.task]));
+          const visible = rows.filter((r) => available.has(r.taskId));
+          if (q.resourceKind === 'ASSIGNMENT')
+            for (const r of visible)
+              items.push(
+                c.unifiedItem({
+                  kind: 'PROJECT',
+                  contextId: r.projectId,
+                  spaceId: r.spaceId,
+                  resourceKind: 'ASSIGNMENT',
+                  id: r.id,
+                  title: available.get(r.taskId)!.title,
+                  revision: r.revision,
+                  state: r.decision,
+                  displayName: names.get(r.projectId),
+                  companyId: r.spaceId !== r.scopeId ? r.spaceId : null,
+                  path:
+                    '/api/v1/projects/' +
+                    r.projectId +
+                    '/tasks/' +
+                    r.taskId +
+                    '/assignments/' +
+                    r.id,
+                  actionRequired: true,
+                }),
+              );
+          else {
+            const byId = new Map(visible.map((r) => [r.id, r]));
+            for (const n of notices.filter((n) => byId.has(n.assignmentId))) {
+              const r = byId.get(n.assignmentId)!;
+              items.push(
+                c.unifiedItem({
+                  kind: 'PROJECT',
+                  contextId: r.projectId,
+                  spaceId: r.spaceId,
+                  resourceKind: 'NOTIFICATION',
+                  id: n.id,
+                  revision: n.revision,
+                  state: n.readAt ? 'READ' : 'UNREAD',
+                  displayName: names.get(r.projectId),
+                  companyId: r.spaceId !== r.scopeId ? r.spaceId : null,
+                  path: '/api/v1/me/work/notifications',
+                  startAt: n.createdAt,
+                }),
+              );
+            }
+          }
+        } else if (q.resourceKind === 'GOAL') {
+          const links = await tx.projectGoal.findMany({
+            where: {
+              OR: [
+                { scopeId: { in: h.ids } },
+                ...h.resources.map((r) => ({
+                  spaceId: r.spaceId,
+                  scopeId: r.scopeId,
+                  goalId: r.id,
+                })),
+              ],
+              ...(q.after ? { goalId: { gt: q.after } } : {}),
+            },
+            take: 2001,
+          });
+          if (links.length > 2000)
+            throw new BadRequestException({
+              code: 'AGGREGATION_QUERY_TOO_BROAD',
+            });
+          const byId = new Map(links.map((l) => [l.goalId, l]));
+          const goals = await this.goals.project(
+            tx,
+            a,
+            links.map((l) => ({
+              spaceId: l.spaceId,
+              scopeId: l.scopeId,
+              id: l.goalId,
+            })),
+            { limit: 2001, ...(q.after ? { after: q.after } : {}) },
+          );
+          const periods = await this.goals.periodProjection(
+            tx,
+            a,
+            links.map((l) => ({
+              id: l.goalId,
+              spaceId: l.spaceId,
+              scopeId: l.scopeId,
+            })),
+          );
+          for (const g of goals) {
+            const r = byId.get(g.id)!;
+            items.push(
+              c.unifiedItem({
+                kind: 'PROJECT',
+                contextId: r.projectId,
+                spaceId: r.spaceId,
+                resourceKind: 'GOAL',
+                id: g.id,
+                title: g.title,
+                revision: g.revision,
+                state: g.status,
+                progress: Number(g.manualProgress),
+                localDate: periods.get(g.id)?.targetDate,
+                timezone: periods.get(g.id)?.timezone,
+                displayName: names.get(r.projectId),
+                companyId: r.spaceId !== r.scopeId ? r.spaceId : null,
+                path: '/api/v1/projects/' + r.projectId + '/goals/' + g.id,
+              }),
+            );
+          }
+        }
+        const lineage = await this.kernel.aggregationLineage(
+          tx,
+          a,
+          h.members.map((m) => ({ spaceId: m.spaceId, scopeId: m.id })),
+        );
+        for (const i of items) {
+          const l = lineage.get(i.source.contextId);
+          if (l) Object.assign(i.source, l);
+        }
+        return {
+          items: items
+            .filter((i) => c.unifiedMatches(i, q))
+            .sort((x, y) => x.id.localeCompare(y.id))
+            .slice(0, q.limit + 1),
+          stamp: h.stamp,
+        };
+      },
+    );
+  }
   constructor(
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(SharedKernel) private readonly kernel: SharedKernel,
@@ -938,6 +1273,7 @@ export class WorkService {
     hints: Awaited<ReturnType<SharedKernel['workHints']>>,
     decision?: string,
     projectId?: string,
+    bound?: { after?: string | undefined; byTask: boolean; limit: number },
   ) {
     const targets = await Promise.all(
       hints.members.map(async (m) => ({
@@ -952,10 +1288,16 @@ export class WorkService {
     return tx.taskAssignment.findMany({
       where: {
         OR: targets,
+        ...(bound?.after
+          ? bound.byTask
+            ? { taskId: { gt: bound.after } }
+            : { id: { gt: bound.after } }
+          : {}),
         ...(decision ? { decision, endedAt: null } : {}),
         ...(projectId ? { projectId } : {}),
       },
-      orderBy: { taskId: 'asc' },
+      orderBy: bound && !bound.byTask ? { id: 'asc' } : { taskId: 'asc' },
+      ...(bound ? { take: bound.limit } : {}),
     });
   }
   async pending(

@@ -132,3 +132,5 @@ export * from './admin-configuration.js';
 export * from './admin-analytics.js';
 
 export * from './admin-email-diagnostics.js';
+
+export * from './unified-personal.js';

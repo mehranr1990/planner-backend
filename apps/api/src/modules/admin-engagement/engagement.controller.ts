@@ -1,3 +1,4 @@
+import { EngagementCatalogs } from './engagement-catalogs.js';
 import {
   All,
   Controller,
@@ -79,6 +80,7 @@ export class RegisteredSupportGuard implements CanActivate {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(EngagementCore) private readonly core: EngagementCore,
+    @Inject(EngagementCatalogs) private readonly catalogs: EngagementCatalogs,
   ) {}
   async canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest<UserRequest>(),
@@ -104,6 +106,7 @@ export class EngagementAdminController {
   constructor(
     @Inject(AdminService) private readonly admin: AdminService,
     @Inject(EngagementCore) private readonly core: EngagementCore,
+    @Inject(EngagementCatalogs) private readonly catalogs: EngagementCatalogs,
     @Inject(EngagementQueries) private readonly queries: EngagementQueries,
     @Inject(SupportService) private readonly support: SupportService,
     @Inject(ModerationService) private readonly moderation: ModerationService,
@@ -154,7 +157,20 @@ export class EngagementAdminController {
         json({ id: id ?? null, route, input }),
       );
       let output: unknown;
-      if (route.endsWith('/evidence')) {
+      if (
+        route.includes('support/categories') ||
+        route.includes('moderation/reasons')
+      ) {
+        output =
+          req.method === 'GET'
+            ? await this.catalogs.list(route.includes('support/'), input, false)
+            : await this.catalogs.manage(
+                route.includes('support/'),
+                id,
+                input,
+                command,
+              );
+      } else if (route.endsWith('/evidence')) {
         const b = z.object({ evidenceId: z.uuid() }).parse(input);
         await streamEvidence(
           res,
@@ -167,8 +183,7 @@ export class EngagementAdminController {
           ),
         );
         return;
-      }
-      if (
+      } else if (
         route.includes('/notices') ||
         route.includes('/escalations') ||
         route.includes('engagement/')
@@ -200,6 +215,7 @@ export class EngagementAdminController {
 export class EngagementUserController {
   constructor(
     @Inject(EngagementCore) private readonly core: EngagementCore,
+    @Inject(EngagementCatalogs) private readonly catalogs: EngagementCatalogs,
     @Inject(EngagementQueries) private readonly queries: EngagementQueries,
     @Inject(SupportService) private readonly support: SupportService,
     @Inject(ModerationService) private readonly moderation: ModerationService,
@@ -230,7 +246,16 @@ export class EngagementUserController {
           : '';
     await this.core.assertIdentity(actor);
     let output: unknown;
-    if (route.endsWith('/evidence')) {
+    if (
+      route === 'GET support/categories' ||
+      route === 'GET moderation/reasons'
+    )
+      output = await this.catalogs.list(
+        route.includes('support/'),
+        input,
+        true,
+      );
+    else if (route.endsWith('/evidence')) {
       const target = route.includes('support/tickets')
         ? { ticketId: id! }
         : { caseId: id! };

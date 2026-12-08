@@ -29,6 +29,7 @@ import { PlanningPreferencesRepository } from './infrastructure/planning-prefere
   ],
   controllers: [MeController],
   exports: [
+    AccountService,
     AdminAccounts,
     PlanningPreferences,
     FinancePreferences,

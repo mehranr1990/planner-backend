@@ -217,7 +217,11 @@ export class FilesService {
   }
   async delete(scope: AuthorizedSpace, id: string, voice = false) {
     this.family(await this.repository.owned(scope, id, true), voice);
-    const { file, auditId } = await this.repository.markDeleted(scope, id);
+    const { file, auditId } = await this.repository.markDeleted(
+      scope,
+      id,
+      voice,
+    );
     try {
       const active = this.active.get(id);
       if (active) {
@@ -235,13 +239,26 @@ export class FilesService {
       throw mapped(error);
     }
   }
+  async voiceCleanupCompleted(scope: AuthorizedSpace, id: string) {
+    const file = await this.repository.owned(scope, id, true);
+    this.family(file, true);
+    return file.purgedAt !== null;
+  }
+  async cleanupDetachedVoice(scope: AuthorizedSpace, id: string) {
+    const file = await this.repository.owned(scope, id, true);
+    this.family(file, true);
+    if (file.purgedAt) return true;
+    await this.delete(scope, id, true);
+    await this.reconcileIncomplete(scope, id);
+    return (await this.repository.owned(scope, id, true)).purgedAt !== null;
+  }
   /** Explicit scoped maintenance only; no HTTP route, scheduler or worker. */
-  async reconcileIncomplete(scope: AuthorizedSpace) {
+  async reconcileIncomplete(scope: AuthorizedSpace, onlyId?: string) {
     const cutoff = new Date(
       Date.now() - this.config.FILE_UPLOAD_TIMEOUT_MS - 30000,
     );
     let cleaned = 0;
-    for (const file of await this.repository.stale(scope, cutoff)) {
+    for (const file of await this.repository.stale(scope, cutoff, onlyId)) {
       const audit = await this.repository.claimCleanup(scope, file, cutoff);
       if (!audit) continue;
       try {

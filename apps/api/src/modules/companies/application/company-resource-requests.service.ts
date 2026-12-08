@@ -393,6 +393,54 @@ export class CompanyResourceRequestsService {
       },
     );
   }
+  unifiedReferences(
+    actor: RequestActor,
+    id: string,
+    scopeId: string,
+    after?: string,
+  ) {
+    return this.op.read(actor, id, scopeId, async (s) => {
+      const rows = await s.tx.companyResourceRequest.findMany({
+        where: {
+          ...this.op.where(s),
+          state: 'PENDING',
+          ...(after ? { id: { gt: after } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: 2001,
+      });
+      if (rows.length > 2000)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      const versions = new Map(
+        (
+          await s.tx.companyResourceWorkflowVersion.findMany({
+            where: {
+              id: { in: [...new Set(rows.map((r) => r.workflowVersionId))] },
+            },
+            take: 2001,
+          })
+        ).map((v) => [v.id, this.steps(v)]),
+      );
+      return rows.flatMap((r) => {
+        const steps = versions.get(r.workflowVersionId);
+        if (!steps) throw new ConflictException();
+        const actionRequired = this.canDecide(s, steps, r);
+        return this.visible(s, r) || actionRequired
+          ? [
+              {
+                id: r.id,
+                state: r.state,
+                revision: r.revision,
+                createdAt: r.createdAt.toISOString(),
+                actionRequired,
+              },
+            ]
+          : [];
+      });
+    });
+  }
   async requests(
     actor: RequestActor,
     id: string,

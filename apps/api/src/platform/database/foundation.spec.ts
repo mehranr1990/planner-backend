@@ -356,6 +356,10 @@ describe('scoped persistence and API conventions', () => {
       '202611270129_registration_email_diagnostics',
       '202611270130_email_subject_erasure',
       '202612040131_personal_runtime_completion',
+      '202612070132_personal_label_metadata',
+      '202612070133_engagement_catalogs',
+      '202612070134_account_locale_precedence',
+      '202612070135_durable_voice_cleanup',
     ]);
     for (const sql of [
       '',

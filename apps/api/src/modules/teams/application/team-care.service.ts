@@ -231,29 +231,134 @@ export class TeamCareService {
       return caseView(row);
     });
   }
+  private async audienceWhere(s: Interaction) {
+    const a = this.op.access(s),
+      audience = await this.op.kernel.historicalAudience(s.tx, s.a, s.id),
+      where: Prisma.TeamCaseWhereInput = {
+        ...this.op.scope(s),
+        OR: [
+          ...audience.map((m) => ({
+            authorAccessId: m.accessId,
+            authorGeneration: m.generation,
+          })),
+          ...audience.map((m) => ({
+            subjectAccessId: m.accessId,
+            subjectGeneration: m.generation,
+          })),
+          ...(['OWNER', 'ADMIN'].includes(a.role ?? '')
+            ? audience.map((m) => ({
+                reviewerAccessId: m.accessId,
+                reviewerGeneration: m.generation,
+              }))
+            : []),
+        ],
+      };
+    return where;
+  }
+  unifiedReferences(
+    actor: RequestActor,
+    id: string,
+    q: c.UnifiedProviderQuery,
+  ) {
+    return this.op.read(actor, id, async (s) => {
+      const where = await this.audienceWhere(s);
+      const cases = await s.tx.teamCase.findMany({
+        where,
+        select: { id: true, kind: true, revision: true, ...partySelect },
+        take: 1001,
+      });
+      if (cases.length > 1000)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      const epoch = await this.op.kernel.restoreGeneration(s.tx, s.a, id),
+        audience = await this.op.kernel.historicalAudience(s.tx, s.a, id),
+        me = this.op.access(s);
+      const proposals = await s.tx.teamDisclosure.findMany({
+        where: {
+          ...this.op.scope(s),
+          caseId: { in: cases.map((r) => r.id) },
+          state: { in: ['PENDING', 'APPROVED'] },
+          expiresAt: { gt: s.now },
+          restoreGeneration: epoch,
+          ...(q.after ? { id: { gt: q.after } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: 2001,
+        select: {
+          id: true,
+          caseId: true,
+          state: true,
+          revision: true,
+          sourceRevision: true,
+          subjectConsentedAt: true,
+          createdAt: true,
+          expiresAt: true,
+        },
+      });
+      if (proposals.length > 2000)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      const source = this.op.scope(s),
+        team = await s.tx.team.findFirstOrThrow({
+          where: { spaceId: source.spaceId, scopeId: id },
+          select: { title: true },
+        });
+      const lineage = (
+        await this.op.kernel.aggregationLineage(s.tx, s.a, [
+          { spaceId: source.spaceId, scopeId: id },
+        ])
+      ).get(id);
+      const items: c.UnifiedPersonalItem[] = [];
+      for (const p of proposals) {
+        const row = cases.find((r) => r.id === p.caseId)!;
+        if (
+          p.sourceRevision !== row.revision ||
+          (p.state === 'APPROVED' &&
+            (row.kind !== 'RECOGNITION' || p.subjectConsentedAt))
+        )
+          continue;
+        const review =
+          p.state === 'PENDING' &&
+          ['OWNER', 'ADMIN'].includes(me.role ?? '') &&
+          audience.some(
+            (m) =>
+              m.accessId === row.reviewerAccessId &&
+              m.generation === row.reviewerGeneration,
+          );
+        const consent =
+          row.kind === 'RECOGNITION' &&
+          !p.subjectConsentedAt &&
+          audience.some(
+            (m) =>
+              m.accessId === row.subjectAccessId &&
+              m.generation === row.subjectGeneration,
+          );
+        const item = c.unifiedItem({
+          kind: 'TEAM',
+          contextId: id,
+          spaceId: source.spaceId,
+          resourceKind: 'APPROVAL',
+          id: p.id,
+          state: p.state,
+          revision: p.revision,
+          actionRequired: review || consent,
+          displayName: team.title,
+          ...lineage,
+          path: '/api/v1/teams/' + id + '/cases/' + p.caseId + '/disclosures',
+          startAt: p.createdAt.toISOString(),
+          endAt: p.expiresAt.toISOString(),
+        });
+        if (c.unifiedMatches(item, q)) items.push(item);
+      }
+      if (items.length) await this.audit(s, id);
+      return items.slice(0, q.limit + 1);
+    });
+  }
   async list(actor: RequestActor, id: string, q: Page) {
     return this.op.read(actor, id, async (s) => {
-      const a = this.op.access(s),
-        audience = await this.op.kernel.historicalAudience(s.tx, s.a, s.id),
-        where: Prisma.TeamCaseWhereInput = {
-          ...this.op.scope(s),
-          OR: [
-            ...audience.map((m) => ({
-              authorAccessId: m.accessId,
-              authorGeneration: m.generation,
-            })),
-            ...audience.map((m) => ({
-              subjectAccessId: m.accessId,
-              subjectGeneration: m.generation,
-            })),
-            ...(['OWNER', 'ADMIN'].includes(a.role ?? '')
-              ? audience.map((m) => ({
-                  reviewerAccessId: m.accessId,
-                  reviewerGeneration: m.generation,
-                }))
-              : []),
-          ],
-        };
+      const where = await this.audienceWhere(s);
       const page = await this.op.page(s, 'team-cases', q, (after) =>
         s.tx.teamCase
           .findMany({

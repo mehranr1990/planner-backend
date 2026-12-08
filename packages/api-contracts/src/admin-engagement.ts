@@ -48,7 +48,15 @@ export const P4Attachment = z.strictObject({
     .max(6990508)
     .regex(/^[A-Za-z0-9+/]+={0,2}$/),
 });
+export const EvidenceAvailabilitySchema = z.enum([
+  'PROCESSING',
+  'SCAN_PENDING',
+  'AVAILABLE',
+  'UNAVAILABLE',
+]);
 const Evidence = z.object({
+  status: EvidenceAvailabilitySchema,
+  downloadEligible: z.boolean(),
   id: Id,
   filename: z.string(),
   mediaType: z.string(),
@@ -80,6 +88,7 @@ const Ticket = z.object({
   assigneeAdminId: Id.nullable(),
   subject: z.string(),
   category: z.string(),
+  categoryId: Id.nullable(),
   priority: Priority,
   state: P4TicketState,
   revision: Rev,
@@ -107,6 +116,7 @@ const Case = z.object({
     'MESSAGE',
   ]),
   category: z.string(),
+  reasonId: Id.nullable(),
   description: z.string(),
   priority: Priority,
   state: P4CaseState,
@@ -238,7 +248,105 @@ export const P4PolicyPreview = z.object({
     fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
   }),
 });
+
+export const ModerationTargetKindSchema = z.enum([
+  'ACCOUNT',
+  'WORKSPACE',
+  'BEHAVIOR',
+  'TASK',
+  'NOTE',
+  'MESSAGE',
+]);
+const catalogFields = {
+  name: Text(80),
+  description: Text(2000).nullable().default(null),
+  translations: z
+    .array(
+      z.strictObject({
+        locale: z.enum(['en', 'fa']),
+        name: Text(80),
+        description: Text(2000).nullable(),
+      }),
+    )
+    .max(2)
+    .refine((v) => new Set(v.map((t) => t.locale)).size === v.length)
+    .default([]),
+  enabled: z.boolean().default(true),
+  position: z.number().int().min(0).max(100000).default(0),
+};
+export const SupportCategoryInputSchema = z.strictObject({
+  ...catalogFields,
+  key: z.string().regex(/^[a-z][a-z0-9._-]{0,79}$/),
+  queueId: Id,
+  reason: Reason,
+});
+export const ModerationReasonInputSchema = z.strictObject({
+  ...catalogFields,
+  key: z.string().regex(/^[a-z][a-z0-9._-]{0,79}$/),
+  targetKinds: z
+    .array(ModerationTargetKindSchema)
+    .min(1)
+    .max(6)
+    .refine((v) => new Set(v).size === v.length),
+  reason: Reason,
+});
+export const SupportCategoryPatchSchema = z.strictObject({
+  ...catalogFields,
+  archived: z.boolean(),
+  revision: Rev,
+  reason: Reason,
+});
+export const ModerationReasonPatchSchema = SupportCategoryPatchSchema.extend({
+  targetKinds: ModerationReasonInputSchema.shape.targetKinds,
+});
+const CatalogItem = z.object({
+  ...catalogFields,
+  id: Id,
+  key: z.string(),
+  archivedAt: Time.nullable(),
+  revision: Rev,
+  createdAt: Time,
+});
+const SupportCategory = CatalogItem.extend({ queueId: Id });
+const ModerationReason = CatalogItem.extend({
+  targetKinds: z.array(ModerationTargetKindSchema),
+});
+const CatalogQuery = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  after: Id.optional(),
+});
+
 export const adminEngagementRoutes = {
+  'GET support/categories': route(
+    'admin.support.read',
+    CatalogQuery.extend({ queueId: Id.optional() }),
+    page(SupportCategory),
+  ),
+  'POST support/categories': route(
+    'admin.support.configure',
+    SupportCategoryInputSchema,
+    SupportCategory,
+  ),
+  'PATCH support/categories/:id': route(
+    'admin.support.configure',
+    SupportCategoryPatchSchema,
+    SupportCategory,
+  ),
+  'GET moderation/reasons': route(
+    'admin.moderation.read',
+    CatalogQuery.extend({ kind: ModerationTargetKindSchema.optional() }),
+    page(ModerationReason),
+  ),
+  'POST moderation/reasons': route(
+    'admin.moderation.manage',
+    ModerationReasonInputSchema,
+    ModerationReason,
+  ),
+  'PATCH moderation/reasons/:id': route(
+    'admin.moderation.manage',
+    ModerationReasonPatchSchema,
+    ModerationReason,
+  ),
   'GET moderation/escalations': route(
     'admin.security.read',
     P4Page,
@@ -576,6 +684,14 @@ export const adminEngagementRoutes = {
   ),
 } as const;
 export const ordinaryEngagementRoutes = {
+  'GET support/categories': {
+    schema: CatalogQuery.extend({ queueId: Id }),
+    response: page(SupportCategory),
+  },
+  'GET moderation/reasons': {
+    schema: CatalogQuery.extend({ kind: ModerationTargetKindSchema }),
+    response: page(ModerationReason),
+  },
   'GET communications/preferences': {
     schema: Empty,
     response: z.object({
@@ -614,13 +730,16 @@ export const ordinaryEngagementRoutes = {
     response: z.object({ items: z.array(Queue).max(100) }),
   },
   'POST support/tickets': {
-    schema: z.strictObject({
-      queueId: Id,
-      subject: Text(200),
-      category: Text(80),
-      body: Text(20000),
-      scopeId: Id.optional(),
-    }),
+    schema: z
+      .strictObject({
+        queueId: Id,
+        subject: Text(200),
+        category: Text(80).optional(),
+        categoryId: Id.optional(),
+        body: Text(20000),
+        scopeId: Id.optional(),
+      })
+      .refine((v) => !!v.category || !!v.categoryId),
     response: Ticket,
   },
   'GET support/tickets': { schema: P4Page, response: page(Ticket) },
@@ -658,20 +777,23 @@ export const ordinaryEngagementRoutes = {
     response: z.string(),
   },
   'POST moderation/reports': {
-    schema: z.strictObject({
-      kind: z.enum([
-        'ACCOUNT',
-        'WORKSPACE',
-        'BEHAVIOR',
-        'TASK',
-        'NOTE',
-        'MESSAGE',
-      ]),
-      targetId: Id,
-      spaceId: Id.optional(),
-      category: Text(80),
-      description: Text(20000),
-    }),
+    schema: z
+      .strictObject({
+        kind: z.enum([
+          'ACCOUNT',
+          'WORKSPACE',
+          'BEHAVIOR',
+          'TASK',
+          'NOTE',
+          'MESSAGE',
+        ]),
+        targetId: Id,
+        spaceId: Id.optional(),
+        category: Text(80).optional(),
+        reasonId: Id.optional(),
+        description: Text(20000),
+      })
+      .refine((v) => !!v.category || !!v.reasonId),
     response: Case,
   },
   'GET moderation/reports': { schema: P4Page, response: page(Case) },
@@ -688,7 +810,18 @@ export const ordinaryEngagementRoutes = {
     schema: z.strictObject({ evidenceId: Id }),
     response: z.string(),
   },
-  'GET communications/inbox': { schema: P4Page, response: page(Delivery) },
+  'GET communications/inbox': {
+    schema: P4Page.extend({
+      kind: z.enum(['SYSTEM', 'DIRECT', 'GROUP', 'GLOBAL']).optional(),
+      cursor: z.string().min(1).max(2048).optional(),
+    }).refine((v) => !(v.cursor && v.after) && !(v.kind && v.after)),
+    response: page(
+      Delivery.extend({
+        kind: z.enum(['SYSTEM', 'DIRECT', 'GROUP', 'GLOBAL']),
+        canonicalKind: P4CommunicationInput.shape.kind,
+      }),
+    ).extend({ nextFilterCursor: z.string().nullable() }),
+  },
   'POST communications/inbox/:id/read': {
     schema: Empty,
     response: z.object({ id: Id, readAt: Time }),

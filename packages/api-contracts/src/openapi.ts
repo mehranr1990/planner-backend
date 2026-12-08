@@ -1,3 +1,4 @@
+import { unifiedPersonalPaths } from './unified-personal-openapi.js';
 import { analyticsPaths } from './admin-analytics-openapi.js';
 import { commercePaths } from './admin-commerce-openapi.js';
 import { engagementPaths } from './admin-engagement-openapi.js';
@@ -325,6 +326,7 @@ export function createOpenApiDocument() {
       ...companyLifecyclePaths(),
       ...companyAssociationPaths(),
       ...workPaths(),
+      ...unifiedPersonalPaths(),
       ...projectToolPaths(),
       ...projectExecutionPaths(),
       ...projectCollaborationPaths(),

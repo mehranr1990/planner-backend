@@ -1,3 +1,4 @@
+import { PersonalAggregationModule } from './modules/personal-aggregation/public/index.js';
 import {
   AnalyticsModule,
   ANALYTICS_SCOPE_AUTHORITY,
@@ -217,6 +218,19 @@ export class AppModule {
         ManagementModule.register([teams, companies, accountLifecycle]),
         SocialModule,
         SocialActivitiesModule.register(tasks, calendar, finance),
+        PersonalAggregationModule.register([
+          messagingMedia,
+          tasks,
+          goals,
+          projects,
+          teams,
+          companies,
+          notifications,
+          calendar,
+          engagement,
+          meetingWorkflows,
+          SocialActivitiesModule.register(tasks, calendar, finance),
+        ]),
         MessagingModule,
         messagingMedia,
         meetingWorkflows,

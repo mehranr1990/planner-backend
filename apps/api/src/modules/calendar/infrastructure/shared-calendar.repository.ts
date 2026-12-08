@@ -75,6 +75,9 @@ export class SharedCalendarRepository extends SharedCalendar {
       scopeId,
       actor,
       actorId: access.actorId,
+      ...('includeEventIds' in command
+        ? { includeEventIds: command.includeEventIds }
+        : {}),
       ...('excludeEventIds' in command
         ? { excludeEventIds: command.excludeEventIds }
         : {}),

@@ -591,6 +591,130 @@ export class MessageMediaService {
         available && e.kind === 'FORWARD' ? e.sourceConversationId : null,
     });
   }
+  /** Metadata-only equivalent of view/leaf. Queries grow with source contexts and
+   * forward depth, never with the number of messages; no text is selected. */
+  async referenceStates(
+    s: Op,
+    member: ConversationMember,
+    entries: MessageEntry[],
+  ) {
+    const all = new Map(entries.map((e) => [e.id, e]));
+    let frontier = entries;
+    for (let depth = 0; depth < 9; depth++) {
+      const ids = [
+        ...new Set(
+          frontier
+            .filter(
+              (e) => e.kind === 'FORWARD' && e.sourceId && !all.has(e.sourceId),
+            )
+            .map((e) => e.sourceId!),
+        ),
+      ];
+      if (!ids.length) break;
+      frontier = await s.tx.messageEntry.findMany({
+        where: { id: { in: ids } },
+      });
+      for (const e of frontier) all.set(e.id, e);
+    }
+    const contexts = new Map<
+      string,
+      { op: Op; member: ConversationMember } | null
+    >([[s.conv.id, { op: s, member }]]);
+    const sourceIds = [
+      ...new Set(
+        [...all.values()]
+          .map((e) => e.conversationId)
+          .filter((id) => id !== s.conv.id),
+      ),
+    ];
+    const conversations = await s.tx.conversation.findMany({
+      where: { id: { in: sourceIds } },
+    });
+    for (const conv of conversations) {
+      const op: Op = { ...s, conv, proof: null };
+      try {
+        op.proof = await this.base.proof(op);
+        contexts.set(conv.id, {
+          op,
+          member: await this.base.currentMember(op),
+        });
+      } catch (error) {
+        // A missing former source yields the canonical UNAVAILABLE placeholder.
+        // Privacy/activation denials and source failures must reach the caller.
+        if (!(error instanceof NotFoundException)) throw error;
+        contexts.set(conv.id, null);
+      }
+    }
+    const hidden = new Set(
+      (
+        await s.tx.messageHidden.findMany({
+          where: {
+            messageId: { in: [...all.keys()] },
+            memberId: {
+              in: [...contexts.values()].flatMap((v) =>
+                v ? [v.member.id] : [],
+              ),
+            },
+          },
+          select: { messageId: true, memberId: true },
+        })
+      ).map((v) => v.messageId + ':' + v.memberId),
+    );
+    const mediaIds = [...all.values()]
+      .filter((e) => e.kind === 'MEDIA')
+      .map((e) => e.id);
+    const media = new Set(
+      (
+        await s.tx.messageMedia.findMany({
+          where: { messageId: { in: mediaIds } },
+          select: { messageId: true },
+        })
+      ).map((v) => v.messageId),
+    );
+    const attachments = await s.tx.messageAttachment.findMany({
+      where: { messageId: { in: mediaIds } },
+      select: { messageId: true, fileId: true, conversationId: true },
+    });
+    const ready = new Set<string>();
+    for (const [id, context] of contexts) {
+      const rows = attachments.filter((a) => a.conversationId === id);
+      if (!context || !rows.length) continue;
+      await this.fileRead(context.op);
+      for (const file of await this.files.describeMany(
+        s.tx,
+        this.scope(context.op),
+        rows.map((a) => a.fileId),
+      ))
+        if (file.status === 'READY') ready.add(file.id);
+    }
+    const state = (
+      e: MessageEntry,
+      depth = 0,
+    ): 'VISIBLE' | 'DELETED' | 'HIDDEN' | 'UNAVAILABLE' => {
+      const context = contexts.get(e.conversationId);
+      if (!context || e.sequence <= context.member.historyAfter || depth > 8)
+        return 'UNAVAILABLE';
+      if (e.deletedAt) return 'DELETED';
+      if (hidden.has(e.id + ':' + context.member.id)) return 'HIDDEN';
+      if (e.kind === 'TEXT') return 'VISIBLE';
+      if (e.kind === 'MEDIA') {
+        const rows = attachments.filter((a) => a.messageId === e.id);
+        return media.has(e.id) &&
+          rows.length > 0 &&
+          rows.length <= 5 &&
+          rows.every((a) => ready.has(a.fileId))
+          ? 'VISIBLE'
+          : 'UNAVAILABLE';
+      }
+      const original = e.sourceId ? all.get(e.sourceId) : undefined;
+      return original &&
+        original.conversationId === e.sourceConversationId &&
+        state(original, depth + 1) === 'VISIBLE'
+        ? 'VISIBLE'
+        : 'UNAVAILABLE';
+    };
+    return new Map(entries.map((e) => [e.id, state(e)]));
+  }
   async create(
     actor: RequestActor,
     id: string,

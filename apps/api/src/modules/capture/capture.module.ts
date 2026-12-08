@@ -1,3 +1,4 @@
+import { VoiceCleanup } from './infrastructure/voice-cleanup.js';
 import { BrainDumpService } from './application/brain-dump.service.js';
 import { BrainDumpController } from './http/brain-dump.controller.js';
 import { CaptureData } from './public/personal-data.js';
@@ -51,6 +52,7 @@ export class CaptureModule {
         { provide: CaptureData, useClass: CaptureDataRepository },
         { provide: CaptureSync, useClass: CaptureSyncRepository },
         CaptureService,
+        VoiceCleanup,
         BrainDumpService,
         CaptureRepository,
         { provide: FinanceCaptures, useClass: FinanceCapturesRepository },
@@ -61,7 +63,7 @@ export class CaptureModule {
         PersonalSearchController,
         BrainDumpController,
       ],
-      exports: [CaptureData, CaptureSync, FinanceCaptures],
+      exports: [CaptureData, CaptureSync, FinanceCaptures, VoiceCleanup],
     };
   }
 }

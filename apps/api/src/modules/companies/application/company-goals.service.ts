@@ -1,3 +1,4 @@
+import { Prisma } from '../../../generated/prisma/client.js';
 import {
   Inject,
   Injectable,
@@ -43,6 +44,107 @@ export class CompanyGoalsService {
     @Inject(CompanyStaffContext) readonly op: CompanyStaffContext,
     @Inject(OwnedGoals) private readonly goals: OwnedGoals,
   ) {}
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    const h = await this.op.access.kernel.readableContextHints(
+      actor,
+      'COMPANY',
+      { limit: 26, workspaceId: q.workspaceId },
+    );
+    if (h.members.length > 25)
+      throw new BadRequestException({ code: 'AGGREGATION_QUERY_TOO_BROAD' });
+    const items: c.UnifiedPersonalItem[] = [];
+    for (const m of h.members) {
+      const contexts = await this.op.personalContexts(actor, m.spaceId);
+      for (const contextId of contexts) {
+        if (q.contextId && q.contextId !== contextId) continue;
+        await this.op.read(actor, m.spaceId, contextId, async (s) => {
+          const links = await s.tx.companyGoal.findMany({
+            where: {
+              spaceId: s.spaceId,
+              scopeId: s.scopeId,
+              ...(q.after ? { goalId: { gt: q.after } } : {}),
+            },
+            take: 2001,
+          });
+          if (links.length > 2000)
+            throw new BadRequestException({
+              code: 'AGGREGATION_QUERY_TOO_BROAD',
+            });
+          const goals = await this.goals.list(
+            s.tx,
+            this.scope(s),
+            links.map((l) => l.goalId),
+          );
+          const results = goals.length
+            ? await s.tx.$queryRaw<
+                {
+                  goalId: string;
+                  startValue: string;
+                  targetValue: string;
+                  currentValue: string | null;
+                }[]
+              >(
+                Prisma.sql`SELECT k."goalId",k."startValue"::text,k."targetValue"::text,v.value::text AS "currentValue" FROM "CompanyKeyResult" k LEFT JOIN LATERAL(SELECT c.value FROM "CompanyKeyResultCheckin" c WHERE c."spaceId"=k."spaceId" AND c."keyResultId"=k.id ORDER BY c."createdAt" DESC,c.id DESC LIMIT 1)v ON true WHERE k."spaceId"=${s.spaceId}::uuid AND k."goalId" IN (${Prisma.join(goals.map((g) => g.id))}) AND k."archivedAt" IS NULL LIMIT 100001`,
+              )
+            : [];
+          if (results.length > 100000)
+            throw new BadRequestException({
+              code: 'AGGREGATION_QUERY_TOO_BROAD',
+            });
+          const progressByGoal = new Map<
+            string,
+            ReturnType<typeof keyResultProgress>[]
+          >();
+          for (const row of results) {
+            const values = progressByGoal.get(row.goalId) ?? [];
+            values.push(
+              keyResultProgress(
+                row.startValue,
+                row.targetValue,
+                row.currentValue,
+              ),
+            );
+            progressByGoal.set(row.goalId, values);
+          }
+          for (const g of goals) {
+            const progress = goalProgress(progressByGoal.get(g.id) ?? []);
+            items.push(
+              c.unifiedItem({
+                kind: 'COMPANY',
+                contextId: s.scopeId,
+                spaceId: s.spaceId,
+                resourceKind: 'GOAL',
+                id: g.id,
+                title: g.title,
+                revision: g.revision,
+                state: g.status,
+                path:
+                  '/api/v1/companies/' +
+                  s.spaceId +
+                  '/contexts/' +
+                  s.scopeId +
+                  '/goals/' +
+                  g.id,
+                localDate: g.targetDate?.toISOString().slice(0, 10),
+                timezone: g.timezone,
+                progress: progress === null ? null : progress / 100,
+              }),
+            );
+          }
+        });
+      }
+    }
+    return {
+      items: items
+        .filter((i) => c.unifiedMatches(i, q))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, q.limit + 1),
+      stamp: h.stamp,
+    };
+  }
   private scope(s: StaffContext): OwnedGoalScope {
     return {
       spaceId: s.spaceId,

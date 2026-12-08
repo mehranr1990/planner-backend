@@ -69,6 +69,12 @@ export async function assertRuntimeConfiguration(
     },
   });
   for (const d of definitions) {
+    // Module switches stop new work, while existing reads and cleanup stay available.
+    if (
+      ['modules.tasks.enabled', 'modules.files.enabled'].includes(d.key) &&
+      ['read', 'delete', 'export'].includes(action.operation)
+    )
+      continue;
     const binding = d.binding as TrafficBinding | null;
     if (
       binding &&
@@ -115,7 +121,7 @@ export async function assertConfiguredUpload(
     tx,
     'uploads.maxBytes',
     context,
-    104857600,
+    10485760,
   );
   if (typeof limit !== 'number' || size > limit)
     throw new PayloadTooLargeException({ code: 'CONFIGURED_UPLOAD_LIMIT' });

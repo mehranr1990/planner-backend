@@ -1,3 +1,5 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { UnifiedPersonalQuerySchema } from '@mehran/api-contracts';
 import { Readable } from 'node:stream';
 import { CompanyGoalsService } from '../../src/modules/companies/application/company-goals.service.js';
 import { CompanyRoomsService } from '../../src/modules/companies/application/company-rooms.service.js';
@@ -661,6 +663,23 @@ describe('Company Backend completion: currency, directory, KPIs, resource approv
       v2.revision,
       { kind: 'publish' },
     );
+    const approvalQuery = UnifiedPersonalQuerySchema.parse({
+      resourceKind: 'APPROVAL',
+      resourceType: 'COMPANY_RESOURCE_REQUEST',
+      sourceKind: 'COMPANY',
+      contextId: co.id,
+    });
+    const approval = await app
+      .get(PersonalAggregation)
+      .read(admin.actor, approvalQuery);
+    expect(approval.items.find((i) => i.id === r.id)).toMatchObject({
+      resourceType: 'COMPANY_RESOURCE_REQUEST',
+      actionRequired: true,
+    });
+    expect(
+      (await app.get(PersonalAggregation).read(other.actor, approvalQuery))
+        .items,
+    ).toEqual([]);
     // Unrelated members cannot see the request; requesters cannot approve it.
     await expect(
       requests.readRequest(other.actor, co.id, co.id, r.id),
@@ -1115,6 +1134,47 @@ describe('Company Backend completion: currency, directory, KPIs, resource approv
       progress: 5000,
     });
     expect(read.progress).toBe(5000);
+    const workspaceGoals = await app.get(PersonalAggregation).read(
+      owner.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'GOAL',
+        workspaceId: co.id,
+      }),
+    );
+    expect(workspaceGoals.items.map((i) => i.id)).toEqual([g.id]);
+    const membershipProjection = await app.get(PersonalAggregation).read(
+      member.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'MEMBERSHIP',
+        sourceKind: 'COMPANY',
+        contextId: co.id,
+      }),
+    );
+    expect(membershipProjection.items[0]?.source.companyId).toBe(co.id);
+    const projection = await app.get(PersonalAggregation).read(
+      owner.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'GOAL',
+        sourceKind: 'COMPANY',
+        contextId: co.id,
+      }),
+    );
+    expect(projection.items.find((i) => i.id === g.id)).toMatchObject({
+      progress: 50,
+      source: { kind: 'COMPANY', companyId: co.id, contextId: co.id },
+    });
+    expect(
+      (
+        await app.get(PersonalAggregation).read(
+          outsider.actor,
+          UnifiedPersonalQuerySchema.parse({
+            resourceKind: 'GOAL',
+            sourceKind: 'COMPANY',
+            contextId: co.id,
+          }),
+        )
+      ).items,
+    ).toEqual([]);
     expect(
       (await goals.checkins(owner.actor, co.id, co.id, g.id, kr, { limit: 25 }))
         .items,
@@ -1745,6 +1805,40 @@ describe('Company Backend completion: currency, directory, KPIs, resource approv
       revision: 2,
     });
     expect((await seen(member)).title).toBe('Design review');
+    const { CalendarAggregation } =
+      await import('../../src/modules/personal-aggregation/calendar-aggregation.service.js');
+    const { UnifiedCalendarQuerySchema } =
+      await import('@mehran/api-contracts');
+    const from = start.toISOString().slice(0, 10),
+      to = new Date(start.getTime() + 86400000).toISOString().slice(0, 10);
+    const calendarQuery = UnifiedCalendarQuerySchema.parse({
+      from,
+      to,
+      sourceKind: 'COMPANY',
+      workspaceId: co.id,
+      kind: 'ROOM_BOOKING',
+    });
+    const mine = await app
+      .get(CalendarAggregation)
+      .read(member.actor, calendarQuery);
+    expect(mine.items.find((i) => i.resourceId === booking.id)).toMatchObject({
+      kind: 'ROOM_BOOKING',
+      title: 'Design review',
+      source: { kind: 'COMPANY', companyId: co.id },
+    });
+    expect(
+      (await app.get(CalendarAggregation).read(owner.actor, calendarQuery))
+        .items,
+    ).toEqual([]);
+    const assigned = await app.get(PersonalAggregation).read(
+      member.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'ASSIGNMENT',
+        resourceType: 'COMPANY_RESOURCE_ALLOCATION',
+        workspaceId: co.id,
+      }),
+    );
+    expect(assigned.items.map((i) => i.id)).toContain(booking.id);
     // Private by default, also from managers.
     expect((await seen(viewer)).title).toBeNull();
     expect((await seen(owner)).title).toBeNull();

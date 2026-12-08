@@ -3,7 +3,11 @@
 export function initialAccountRelations() {
   return {
     settings: {
-      create: { timezone: 'Asia/Tehran', signInHistoryComplete: true },
+      create: {
+        timezone: 'Asia/Tehran',
+        signInHistoryComplete: true,
+        localeExplicit: false,
+      },
     },
   };
 }

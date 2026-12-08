@@ -37,6 +37,14 @@ const horizon = (start: string, target: string) =>
     : 'LONG_TERM';
 @Injectable()
 export class OwnedGoals {
+  list(tx: Prisma.TransactionClient, s: OwnedGoalScope, ids: string[]) {
+    s.verify(tx);
+    return tx.goal.findMany({
+      where: { spaceId: s.spaceId, scopeId: s.scopeId, id: { in: ids } },
+      orderBy: { id: 'asc' },
+      take: 2001,
+    });
+  }
   async create(
     tx: Prisma.TransactionClient,
     s: OwnedGoalScope,

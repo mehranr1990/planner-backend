@@ -14,3 +14,5 @@ export {
   goalProgress,
   periodProgress,
 } from '../domain/key-results.js';
+
+export { PersonalGoalAggregation } from './personal-aggregation.js';

@@ -37,6 +37,149 @@ export class SocialGroupsService {
     @Inject(SocialContext) private readonly context: SocialContext,
     @Inject(SharedIdentity) private readonly identity: SharedIdentity,
   ) {}
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    const h = await this.kernel.readableContextHints(actor, 'SOCIAL_GROUP', {
+      limit: 101,
+      contextId: q.contextId,
+      workspaceId: q.workspaceId,
+    });
+    if (h.members.length > 100)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    const items: c.UnifiedPersonalItem[] = [];
+    if (h.ids.length)
+      await this.kernel.run(
+        actor,
+        { userIds: [], spaceIds: h.ids },
+        h.ids.map((id) => this.request(id)),
+        async (tx, a) => {
+          const groups = await tx.socialGroup.findMany({
+            where: { id: { in: h.ids } },
+            select: { id: true, name: true },
+          });
+          const names = new Map(groups.map((g) => [g.id, g.name]));
+          if (q.resourceKind === 'MEMBERSHIP') {
+            const rows = await tx.contextAccess.findMany({
+              where: { id: { in: h.members.map((m) => m.accessId) } },
+              take: 101,
+            });
+            for (const r of rows)
+              items.push(
+                c.unifiedItem({
+                  kind: 'SOCIAL',
+                  contextId: r.scopeId,
+                  spaceId: r.spaceId,
+                  resourceKind: 'MEMBERSHIP',
+                  id: r.id,
+                  state: r.state,
+                  revision: r.revision,
+                  displayName: names.get(r.scopeId),
+                  path: '/api/v1/social-groups/' + r.scopeId + '/access/me',
+                  startAt: r.joinedAt.toISOString(),
+                }),
+              );
+          } else if (q.resourceKind === 'APPROVAL') {
+            const manageable = h.ids.filter((id) =>
+              a.has(tx, id, 'membership.member'),
+            );
+            if (manageable.length) {
+              const rows = await tx.socialJoinRequest.findMany({
+                where: {
+                  groupId: { in: manageable },
+                  state: 'PENDING',
+                  ...(q.after ? { id: { gt: q.after } } : {}),
+                },
+                orderBy: { id: 'asc' },
+                take: 2001,
+              });
+              if (rows.length > 2000)
+                throw new PayloadTooLargeException({
+                  code: 'AGGREGATION_QUERY_TOO_BROAD',
+                });
+              for (const r of rows)
+                items.push(
+                  c.unifiedItem({
+                    kind: 'SOCIAL',
+                    contextId: r.groupId,
+                    spaceId: r.groupId,
+                    resourceKind: 'APPROVAL',
+                    id: r.id,
+                    revision: r.revision,
+                    state: r.state,
+                    actionRequired: true,
+                    displayName: names.get(r.groupId),
+                    path:
+                      '/api/v1/social-groups/' + r.groupId + '/join-requests',
+                    startAt: r.createdAt.toISOString(),
+                  }),
+                );
+            }
+          }
+        },
+        undefined,
+        q.resourceKind === 'APPROVAL'
+          ? h.ids.map((id) => this.request(id, 'membership.member'))
+          : [],
+      );
+    if (q.resourceKind === 'APPROVAL') {
+      const own = await this.context.read(actor, [], (tx) =>
+        tx.socialJoinRequest.findMany({
+          where: {
+            requesterUserId: actor.userId,
+            state: 'PENDING',
+            ...(q.contextId ? { groupId: q.contextId } : {}),
+            ...(q.workspaceId ? { groupId: q.workspaceId } : {}),
+            ...(q.after ? { id: { gt: q.after } } : {}),
+          },
+          orderBy: { id: 'asc' },
+          take: 101,
+        }),
+      );
+      if (own.length > 100)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      for (const groupId of new Set(own.map((r) => r.groupId)))
+        await this.kernel.participate(actor, groupId, [], async (tx) => {
+          const current = await tx.socialJoinRequest.findMany({
+            where: {
+              id: {
+                in: own.filter((r) => r.groupId === groupId).map((r) => r.id),
+              },
+              requesterUserId: actor.userId,
+              state: 'PENDING',
+            },
+          });
+          for (const r of current)
+            if (!items.some((i) => i.id === r.id))
+              items.push(
+                c.unifiedItem({
+                  kind: 'SOCIAL',
+                  contextId: groupId,
+                  spaceId: groupId,
+                  resourceKind: 'APPROVAL',
+                  id: r.id,
+                  state: r.state,
+                  revision: r.revision,
+                  actionRequired: false,
+                  path: '/api/v1/social-groups/' + groupId + '/join-requests',
+                  startAt: r.createdAt.toISOString(),
+                }),
+              );
+        });
+    }
+    return {
+      items: items
+        .filter((i) => c.unifiedMatches(i, q))
+        .sort((x, y) => x.id.localeCompare(y.id))
+        .slice(0, q.limit + 1),
+      stamp: h.stamp,
+    };
+  }
   async hint(id: string) {
     this.kernel.assertEnabled();
     const r = await this.db.client.socialGroup.findUnique({ where: { id } });

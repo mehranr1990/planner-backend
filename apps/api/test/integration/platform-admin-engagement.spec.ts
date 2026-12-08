@@ -286,6 +286,12 @@ it('stores scanned private evidence, blocks foreign downloads and keeps referenc
       mediaType: 'text/plain',
       base64: Buffer.from('User-provided support evidence').toString('base64'),
     }).expect(200);
+  expect(upload.body).toMatchObject({
+    status: 'AVAILABLE',
+    downloadEligible: true,
+  });
+  expect(upload.body).not.toHaveProperty('objectKey');
+  expect(upload.body).not.toHaveProperty('scanEngine');
   await get(
     other,
     'support/tickets/' + t.id + '/evidence?evidenceId=' + upload.body.id,
@@ -300,6 +306,26 @@ it('stores scanned private evidence, blocks foreign downloads and keeps referenc
     where: { id: upload.body.id },
   });
   expect(row.scanEngine).not.toBe('PENDING');
+  await db.client.p4Evidence.update({
+    where: { id: row.id },
+    data: { scanEngine: 'PENDING' },
+  });
+  const pending = (
+    await get(owner, 'support/tickets/' + t.id).expect(200)
+  ).body.evidence.find((e: { id: string }) => e.id === row.id);
+  expect(pending).toMatchObject({
+    status: 'SCAN_PENDING',
+    downloadEligible: false,
+  });
+  expect(pending).not.toHaveProperty('objectKey');
+  await get(
+    owner,
+    'support/tickets/' + t.id + '/evidence?evidenceId=' + row.id,
+  ).expect(404);
+  await db.client.p4Evidence.update({
+    where: { id: row.id },
+    data: { scanEngine: row.scanEngine },
+  });
   await app.get(EngagementEvidence).sweep();
   expect(await db.client.p4Evidence.count({ where: { id: row.id } })).toBe(1);
 });
@@ -426,6 +452,231 @@ async function template() {
   ).expect(200);
   return created.body.id as string;
 }
+it('C04/C05: manages scoped catalogs with Admin authority and immutable historical selection snapshots', async () => {
+  const subject = await user();
+  const categoryInput = {
+    key: 'support-' + randomUUID(),
+    queueId: general,
+    name: 'Bug reports',
+    description: null,
+    translations: [{ locale: 'fa', name: '????? ???', description: null }],
+    enabled: true,
+    position: 1,
+    reason: 'Catalog fixture',
+  };
+  await post(subject, 'admin/support/categories', categoryInput).expect(401);
+  const key = randomUUID();
+  const category = (
+    await post(super1, 'admin/support/categories', categoryInput, key).expect(
+      200,
+    )
+  ).body;
+  expect(
+    (
+      await post(super1, 'admin/support/categories', categoryInput, key).expect(
+        200,
+      )
+    ).body.id,
+  ).toBe(category.id);
+  await post(
+    super1,
+    'admin/support/categories',
+    { ...categoryInput, name: 'Different payload' },
+    key,
+  ).expect(409);
+  const catalog = await get(
+    subject,
+    'support/categories?queueId=' + general,
+  ).expect(200);
+  expect(
+    catalog.body.items.some((i: { id: string }) => i.id === category.id),
+  ).toBe(true);
+  const t = (
+    await post(subject, 'support/tickets', {
+      queueId: general,
+      subject: 'Structured selection',
+      categoryId: category.id,
+      body: 'Synthetic ticket',
+    }).expect(200)
+  ).body;
+  expect(t).toMatchObject({ categoryId: category.id, category: 'Bug reports' });
+  await request(app.getHttpServer())
+    .patch('/api/v1/admin/support/categories/' + category.id)
+    .set('Cookie', super1.cookie)
+    .set('Origin', 'http://localhost:3000')
+    .set('Idempotency-Key', randomUUID())
+    .send({
+      revision: category.revision,
+      name: 'Renamed category',
+      enabled: false,
+      position: 1,
+      archived: true,
+      reason: 'Deactivate fixture',
+    })
+    .expect(200);
+  expect(
+    (await get(subject, 'support/tickets/' + t.id).expect(200)).body.category,
+  ).toBe('Bug reports');
+  expect(
+    (
+      await get(subject, 'support/categories?queueId=' + general).expect(200)
+    ).body.items.some((i: { id: string }) => i.id === category.id),
+  ).toBe(false);
+  await post(subject, 'support/tickets', {
+    queueId: general,
+    subject: 'Inactive selection',
+    categoryId: category.id,
+    body: 'Synthetic ticket',
+  }).expect(404);
+  const reasonInput = {
+    key: 'reason-' + randomUUID(),
+    name: 'Account abuse',
+    description: null,
+    translations: [],
+    targetKinds: ['ACCOUNT'],
+    enabled: true,
+    position: 2,
+    reason: 'Reason fixture',
+  };
+  const reason = (
+    await post(super1, 'admin/moderation/reasons', reasonInput).expect(200)
+  ).body;
+  expect(
+    (
+      await get(subject, 'moderation/reasons?kind=ACCOUNT').expect(200)
+    ).body.items.some((i: { id: string }) => i.id === reason.id),
+  ).toBe(true);
+  expect(
+    (
+      await get(subject, 'moderation/reasons?kind=NOTE').expect(200)
+    ).body.items.some((i: { id: string }) => i.id === reason.id),
+  ).toBe(false);
+  const report = (
+    await post(subject, 'moderation/reports', {
+      kind: 'ACCOUNT',
+      targetId: other.id,
+      reasonId: reason.id,
+      description: 'Synthetic explanation',
+    }).expect(200)
+  ).body;
+  expect(report).toMatchObject({
+    reasonId: reason.id,
+    category: 'Account abuse',
+  });
+  await get(await user(), 'moderation/reports/' + report.id).expect(404);
+  await get(other, 'moderation/reports/' + report.id).expect(200);
+  await request(app.getHttpServer())
+    .patch('/api/v1/admin/moderation/reasons/' + reason.id)
+    .set('Cookie', super1.cookie)
+    .set('Origin', 'http://localhost:3000')
+    .set('Idempotency-Key', randomUUID())
+    .send({
+      revision: reason.revision,
+      name: 'Renamed reason',
+      targetKinds: ['ACCOUNT'],
+      enabled: false,
+      position: 2,
+      archived: true,
+      reason: 'Deactivate fixture',
+    })
+    .expect(200);
+  expect(
+    (await get(subject, 'moderation/reports/' + report.id).expect(200)).body
+      .category,
+  ).toBe('Account abuse');
+  await post(subject, 'moderation/reports', {
+    kind: 'ACCOUNT',
+    targetId: other.id,
+    reasonId: reason.id,
+    description: 'Inactive reason',
+  }).expect(404);
+});
+it('C07: kind-filtered recipient paging retains canonical SECURITY and rejects actor/filter cursor reuse', async () => {
+  const templateId = await template(),
+    subject = await user(),
+    foreign = await user();
+  const recipients: string[] = [];
+  for (const kind of ['DIRECT', 'DIRECT', 'SYSTEM', 'SECURITY'] as const) {
+    const preview = (
+      await post(super1, 'admin/communications/preview', {
+        templateId,
+        kind,
+        audience: { kind: 'USERS', userIds: [subject.id] },
+        channels: ['IN_APP'],
+        variables: { publicReason: 'Typed fixture' },
+        reason: 'Typed inbox fixture',
+      }).expect(200)
+    ).body;
+    await post(super1, 'admin/communications/' + preview.id + '/test', {
+      revision: 1,
+      reason: 'Test typed content',
+    }).expect(200);
+    if (kind === 'SECURITY')
+      await post(super2, 'admin/communications/' + preview.id + '/approve', {
+        revision: 2,
+        reason: 'Independent security review',
+      }).expect(200);
+    await post(super1, 'admin/communications/' + preview.id + '/send', {
+      revision: kind === 'SECURITY' ? 3 : 2,
+      reason: 'Send typed fixture',
+    }).expect(200);
+  }
+  await app.get(CommunicationsService).consume();
+  // The worker is deliberately bounded; drain these synthetic communication jobs.
+  for (let i = 0; i < 8; i++) await app.get(CommunicationsService).consume();
+  const first = (
+    await get(subject, 'communications/inbox?kind=DIRECT&limit=1').expect(200)
+  ).body;
+  expect(first.items).toHaveLength(1);
+  expect(first.nextFilterCursor).not.toBeNull();
+  recipients.push(first.items[0].id);
+  const next = (
+    await get(
+      subject,
+      'communications/inbox?kind=DIRECT&limit=1&cursor=' +
+        first.nextFilterCursor,
+    ).expect(200)
+  ).body;
+  expect(next.items).toHaveLength(1);
+  recipients.push(next.items[0].id);
+  expect(new Set(recipients).size).toBe(2);
+  await get(
+    foreign,
+    'communications/inbox?kind=DIRECT&limit=1&cursor=' + first.nextFilterCursor,
+  ).expect(409);
+  await get(
+    subject,
+    'communications/inbox?kind=SYSTEM&limit=1&cursor=' + first.nextFilterCursor,
+  ).expect(409);
+  const system = (
+    await get(subject, 'communications/inbox?kind=SYSTEM').expect(200)
+  ).body.items;
+  expect(
+    system.map((i: { canonicalKind: string }) => i.canonicalKind).sort(),
+  ).toEqual(['SECURITY', 'SYSTEM']);
+  expect(system.every((i: { kind: string }) => i.kind === 'SYSTEM')).toBe(true);
+  const references = (
+    await get(
+      subject,
+      'me/work/aggregate?resourceKind=COMMUNICATION&sourceKind=PLATFORM',
+    ).expect(200)
+  ).body.items;
+  expect(references).toHaveLength(4);
+  expect(
+    references.every(
+      (i: { source: { kind: string } }) => i.source.kind === 'PLATFORM',
+    ),
+  ).toBe(true);
+  expect(references[0]).not.toHaveProperty('payload');
+  expect(
+    (
+      await get(
+        foreign,
+        'me/work/aggregate?resourceKind=COMMUNICATION&sourceKind=PLATFORM',
+      ).expect(200)
+    ).body.items,
+  ).toEqual([]);
+});
 it('previews, tests and sends localized durable in-app communication with preferences and deduplication', async () => {
   const templateId = await template();
   await db.client.userSettings.update({
@@ -457,6 +708,18 @@ it('previews, tests and sends localized durable in-app communication with prefer
   const inbox = await get(owner, 'communications/inbox').expect(200);
   expect(inbox.body.items).toHaveLength(1);
   expect(inbox.body.items[0].locale).toBe('fa');
+  expect(inbox.body.items[0]).toMatchObject({
+    kind: 'DIRECT',
+    canonicalKind: 'DIRECT',
+  });
+  expect(
+    (await get(owner, 'communications/inbox?kind=DIRECT').expect(200)).body
+      .items,
+  ).toHaveLength(1);
+  expect(
+    (await get(owner, 'communications/inbox?kind=GROUP').expect(200)).body
+      .items,
+  ).toHaveLength(0);
   expect(inbox.body.items[0].subject).toContain('سلام');
   expect(
     (await get(other, 'communications/inbox').expect(200)).body.items,

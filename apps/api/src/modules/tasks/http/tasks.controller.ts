@@ -28,6 +28,7 @@ import {
   ChecklistPatchSchema,
   ChecklistMutationSchema,
   LabelCreateSchema,
+  LabelQuerySchema,
   LabelPatchSchema,
   CursorQuerySchema,
   EmptyQuerySchema,
@@ -442,7 +443,8 @@ export class LabelsController {
   @Post()
   async create(
     @CurrentActor() actor: RequestActor,
-    @Body(new ZodValidationPipe(LabelCreateSchema)) body: { name: string },
+    @Body(new ZodValidationPipe(LabelCreateSchema))
+    body: { name: string; color?: string | null },
     @Query(new ZodValidationPipe(EmptyQuerySchema)) _query: unknown,
     @Res({ passthrough: true }) response: Response,
   ) {
@@ -451,13 +453,15 @@ export class LabelsController {
       await this.tasks.createLabel(
         await this.spaces.authorizePersonal(actor),
         body.name,
+        body.color,
       ),
     );
   }
   @Get()
   async list(
     @CurrentActor() actor: RequestActor,
-    @Query(new ZodValidationPipe(CursorQuerySchema)) query: TaskCursorQuery,
+    @Query(new ZodValidationPipe(LabelQuerySchema))
+    query: TaskCursorQuery & { archived?: 'true' | 'false' },
   ) {
     return this.tasks.labels(await this.spaces.authorizePersonal(actor), query);
   }
@@ -477,7 +481,8 @@ export class LabelsController {
   async patch(
     @CurrentActor() actor: RequestActor,
     @Param('id', new ZodValidationPipe(TaskIdSchema)) id: string,
-    @Body(new ZodValidationPipe(LabelPatchSchema)) body: { name: string },
+    @Body(new ZodValidationPipe(LabelPatchSchema))
+    body: { name?: string; color?: string | null; archived?: boolean },
     @Query(new ZodValidationPipe(EmptyQuerySchema)) _query: unknown,
     @Headers('if-match') header: string | undefined,
     @Res({ passthrough: true }) response: Response,
@@ -488,7 +493,7 @@ export class LabelsController {
         await this.spaces.authorizePersonal(actor),
         id,
         requiredRevision(header),
-        body.name,
+        body,
       ),
     );
   }

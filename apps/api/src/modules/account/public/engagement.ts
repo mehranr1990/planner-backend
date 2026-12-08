@@ -1,3 +1,5 @@
+import { personalConfigurationWorkspace } from '../../spaces/public/personal-configuration.js';
+import { productConfiguration } from '../../../platform/configuration/runtime.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { NotFoundException } from '@nestjs/common';
 import { effectiveSuspension } from '../../../platform/admin/management-policy.js';
@@ -15,6 +17,7 @@ export async function engagementIdentity(
       settings: {
         select: {
           locale: true,
+          localeExplicit: true,
           timezone: true,
           suspendedAt: true,
           suspensionExpiresAt: true,
@@ -23,12 +26,26 @@ export async function engagementIdentity(
     },
   });
   if (!row) throw new NotFoundException();
+  const workspace = row.settings?.localeExplicit
+    ? null
+    : await personalConfigurationWorkspace(tx, id);
   return {
     id: row.id,
     name: row.name,
     email: row.email,
     emailVerified: row.emailVerified,
-    locale: row.settings?.locale ?? 'en',
+    locale: row.settings?.localeExplicit
+      ? row.settings.locale
+      : ((await productConfiguration(
+          tx,
+          'platform.locale',
+          {
+            userId: id,
+            ...(workspace ? { workspaceId: workspace.id } : {}),
+            clientVersion: 1,
+          },
+          'en',
+        )) as string),
     timezone: row.settings?.timezone ?? 'UTC',
     active: !row.settings || !effectiveSuspension(row.settings),
   };

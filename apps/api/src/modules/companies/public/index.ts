@@ -21,3 +21,7 @@ export { CompanyAssociationsService } from '../application/company-associations.
 export { CompanyResourceRequestsService } from '../application/company-resource-requests.service.js';
 
 export { CompanyPolicyWorker } from '../application/company-policy-worker.service.js';
+
+export { CompanyGoalsService } from '../application/company-goals.service.js';
+
+export { CompanyPersonalAggregation } from '../application/company-personal-aggregation.js';

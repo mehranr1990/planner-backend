@@ -13,6 +13,12 @@ export type GoalHabitSnapshot = {
 };
 /** Owner-authorized canonical habit completion reads; never writes habit state. */
 export abstract class GoalHabits {
+  abstract describeMany(
+    tx: Prisma.TransactionClient,
+    scope: AuthorizedSpace,
+    requests: Array<{ id: string; habitId: string; from: string; to: string }>,
+    now: Date,
+  ): Promise<Map<string, GoalHabitSnapshot>>;
   abstract lock(
     tx: Prisma.TransactionClient,
     scope: AuthorizedSpace,

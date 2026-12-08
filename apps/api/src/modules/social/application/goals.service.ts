@@ -74,6 +74,110 @@ export class SocialGoalsService {
     @Inject(SocialActivitiesService)
     private readonly activities: SocialActivitiesService,
   ) {}
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    const candidates = await this.rt.context.read(actor, [], async (tx) => {
+      const joined = await tx.socialGoalParticipant.findMany({
+        where: {
+          userId: actor.userId,
+          state: 'ACTIVE',
+          goal: {
+            ...(q.workspaceId ? { groupId: q.workspaceId } : {}),
+            ...(q.contextId
+              ? { OR: [{ groupId: q.contextId }, { activityId: q.contextId }] }
+              : {}),
+            ...(q.after ? { id: { gt: q.after } } : {}),
+          },
+        },
+        select: { goalId: true },
+        take: 2001,
+      });
+      if (joined.length > 2000)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      return tx.socialGoal.findMany({
+        where: {
+          id: { in: joined.map((p) => p.goalId) },
+          ...(q.workspaceId ? { groupId: q.workspaceId } : {}),
+          ...(q.after ? { id: { gt: q.after } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: 2001,
+      });
+    });
+    const contexts = new Map<string, typeof candidates>();
+    for (const g of candidates) {
+      const id = g.groupId ?? g.activityId!;
+      const bucket = contexts.get(id) ?? [];
+      bucket.push(g);
+      contexts.set(id, bucket);
+    }
+    if (contexts.size > 25)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
+    const items: c.UnifiedPersonalItem[] = [];
+    for (const [contextId, rows] of contexts)
+      await this.run(
+        actor,
+        { groupId: rows[0]!.groupId, activityId: rows[0]!.activityId },
+        async (tx, now, ctx) => {
+          const current = await tx.socialGoal.findMany({
+            where: { id: { in: rows.map((g) => g.id) } },
+          });
+          const joined = new Set(
+            (
+              await tx.socialGoalParticipant.findMany({
+                where: {
+                  goalId: { in: rows.map((g) => g.id) },
+                  userId: actor.userId,
+                  state: 'ACTIVE',
+                },
+                select: { goalId: true },
+              })
+            ).map((p) => p.goalId),
+          );
+          const stats = await this.stats(
+            tx,
+            current.map((g) => g.id),
+          );
+          for (const g of current)
+            if (joined.has(g.id)) {
+              const v = this.goalView(actor, ctx, g, stats.get(g.id)!, now);
+              items.push(
+                c.unifiedItem({
+                  kind: 'SOCIAL',
+                  contextId,
+                  spaceId: g.groupId,
+                  socialGroupId: g.groupId,
+                  resourceKind: 'GOAL',
+                  id: g.id,
+                  title: g.title,
+                  revision: g.revision,
+                  state: g.state,
+                  path: '/api/v1/social-goals/' + g.id,
+                  localDate: v.endsOn,
+                  timezone: g.timezone,
+                  progress:
+                    g.kind === 'CHALLENGE'
+                      ? (v.viewer.participant?.percent ?? null)
+                      : v.aggregate.percent,
+                }),
+              );
+            }
+        },
+      );
+    return {
+      items: items
+        .filter((i) => c.unifiedMatches(i, q))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, q.limit + 1),
+      stamp: socialHash(candidates.map((g) => [g.id, g.groupId, g.activityId])),
+    };
+  }
   private rule<T>(work: () => T): T {
     try {
       return work();

@@ -120,11 +120,28 @@ export const ChecklistSchema = z.strictObject({
 });
 export const LabelCreateSchema = z.strictObject({
   name: z.string().trim().min(1).max(100).refine(safeText),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .nullable()
+    .optional(),
 });
-export const LabelPatchSchema = LabelCreateSchema;
+export const LabelPatchSchema = LabelCreateSchema.partial()
+  .extend({
+    archived: z.boolean().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0);
+export const LabelQuerySchema = CursorQuerySchema.extend({
+  archived: z.enum(['true', 'false']).optional(),
+});
 export const LabelSchema = z.strictObject({
   id: TaskIdSchema,
   name: z.string().min(1).max(100),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .nullable(),
+  archivedAt: InstantSchema.nullable(),
   revision: z.number().int().positive(),
   createdAt: InstantSchema,
   updatedAt: InstantSchema,

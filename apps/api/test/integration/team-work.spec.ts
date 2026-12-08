@@ -1,3 +1,5 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { CalendarAggregation } from '../../src/modules/personal-aggregation/calendar-aggregation.service.js';
 import 'reflect-metadata';
 import {
   beforeAll,
@@ -490,6 +492,41 @@ describe('P3-02 Team sources, Calendar and authorized group planning', () => {
       keyOwnerUserId: owner.actor.userId,
     });
   });
+  it('C10: native Team Goals and Calendar retain canonical identities and deny unrelated viewers', async () => {
+    const t = await team(),
+      g = await goal(t.id),
+      e = await event(t.id);
+    const aggregation = app.get(PersonalAggregation),
+      calendar = app.get(CalendarAggregation);
+    const q = c.UnifiedPersonalQuerySchema.parse({
+      resourceKind: 'GOAL',
+      sourceKind: 'TEAM',
+      contextId: t.id,
+    });
+    const result = await aggregation.read(owner.actor, q);
+    expect(result.items.map((i) => i.id)).toEqual([g.id]);
+    expect(result.items[0]!.source).toMatchObject({
+      kind: 'TEAM',
+      teamId: t.id,
+      spaceId: t.id,
+      companyId: null,
+      displayName: 'Independent Team',
+    });
+    expect((await aggregation.read(outsider.actor, q)).items).toEqual([]);
+    const events = await calendar.read(
+      owner.actor,
+      c.UnifiedCalendarQuerySchema.parse({
+        from: '2030-01-07',
+        to: '2030-01-08',
+        sourceKind: 'TEAM',
+        contextId: t.id,
+        kind: 'EVENT',
+      }),
+    );
+    expect(events.items.map((i) => i.resourceId)).toEqual([e.id]);
+    expect(events.items[0]!.occurrence?.resourceId).toBe(e.id);
+    expect(await client.goal.count({ where: { id: g.id } })).toBe(1);
+  });
   it('owns Team Tasks/Goals in existing engines with actor history, receipts, usage and same-custody links', async () => {
     const t = await team(),
       body = {
@@ -509,6 +546,21 @@ describe('P3-02 Team sources, Calendar and authorized group planning', () => {
       await client.projectTask.count({ where: { taskId: first.id } }),
     ).toBe(0);
     const g = await goal(t.id);
+    const activity = await app.get(PersonalAggregation).read(
+      owner.actor,
+      c.UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'ACTIVITY',
+        sourceKind: 'TEAM',
+        contextId: t.id,
+      }),
+    );
+    expect(
+      activity.items.some(
+        (i) =>
+          i.resourceType === 'TASK_CHANGE' &&
+          i.navigation.path.endsWith('/tasks/' + first.id),
+      ),
+    ).toBe(true);
     expect(
       (await work.linkGoalTask(owner.actor, t.id, g.id, first.id, 1)).revision,
     ).toBe(2);

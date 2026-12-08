@@ -1,3 +1,4 @@
+import { TeamPersonalAggregation } from './public/personal-aggregation.js';
 import { TeamAssociationsService } from './application/team-associations.service.js';
 import { TeamSourceViewsService } from './application/team-source-views.service.js';
 import { TeamSprintReportsService } from './application/team-sprint-reports.service.js';
@@ -53,6 +54,7 @@ export class TeamsModule {
         storage,
       ],
       providers: [
+        TeamPersonalAggregation,
         TeamAssociationsService,
         TeamSourceViewsService,
         TeamSprintReportsService,
@@ -92,6 +94,7 @@ export class TeamsModule {
         TeamWorkToolsController,
       ],
       exports: [
+        TeamPersonalAggregation,
         TeamCustodyGraph,
         TeamCompanyAssociations,
         TeamLifecycleService,

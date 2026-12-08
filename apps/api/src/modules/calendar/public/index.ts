@@ -8,3 +8,5 @@ export type { SharedCalendarCommand } from './shared-calendar.js';
 
 export { CalendarCustodyGraph } from '../application/calendar-custody-graph.js';
 export { PersonalCapacityCalendar } from './personal-capacity.js';
+
+export { CalendarService } from '../application/calendar.service.js';

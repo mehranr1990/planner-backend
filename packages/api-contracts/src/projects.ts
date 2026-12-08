@@ -138,7 +138,7 @@ export const ProjectTaskCreateSchema = z.strictObject({
   id: z.uuid(),
   title,
   description: description.optional(),
-  priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH', 'URGENT']).default('NONE'),
+  priority: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
   sectionId: z.uuid().nullable().optional(),
   milestoneId: z.uuid().nullable().optional(),
   parentTaskId: z.uuid().nullable().optional(),
@@ -155,6 +155,7 @@ export const ProjectTaskPatchSchema = z
   })
   .refine((v) => Object.keys(v).length > 0);
 export const SharedTaskSchema = z.strictObject({
+  estimatedMinutes: z.number().int().nonnegative().nullable().optional(),
   id: z.uuid(),
   spaceId: z.uuid(),
   scopeId: z.uuid(),

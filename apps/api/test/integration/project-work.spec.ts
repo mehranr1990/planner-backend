@@ -1,5 +1,10 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { CalendarAggregation } from '../../src/modules/personal-aggregation/calendar-aggregation.service.js';
 import { WorkService } from '../../src/modules/projects/public/index.js';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import 'reflect-metadata';
 import {
   beforeAll,
@@ -38,6 +43,8 @@ import { ProjectsService } from '../../src/modules/projects/public/index.js';
 import * as c from '@mehran/api-contracts';
 import type { MemberRole } from '../../src/modules/spaces/domain/shared-policy.js';
 
+let measureQueries = false,
+  queryCount = 0;
 type Person = { actor: RequestActor; email: string; cookie: string };
 const barrier = () => {
   let release!: () => void;
@@ -211,7 +218,8 @@ describe('P2-04 assignment, work projections and private scheduling', () => {
       );
     const schema = new URL(sandbox.url).searchParams.get('schema')!,
       base = isolatedTestDatabaseUrl(process.env);
-    client = new PrismaClient({
+    const measured = new PrismaClient({
+      log: [{ emit: 'event', level: 'query' }],
       adapter: new PrismaPg(
         {
           connectionString: base,
@@ -222,6 +230,10 @@ describe('P2-04 assignment, work projections and private scheduling', () => {
         { schema },
       ),
     });
+    measured.$on('query', () => {
+      if (measureQueries) queryCount++;
+    });
+    client = measured;
     const db: DatabaseService = {
       client,
       checkConnection: async () => {
@@ -599,6 +611,159 @@ describe('P2-04 assignment, work projections and private scheduling', () => {
       (await work.taskProjection(member.actor, { limit: 25, projectId: p.id }))
         .items,
     ).toEqual([]);
+  });
+  it('C09: unified Project sources retain identity, filter before paging and revalidate revoked membership', async () => {
+    const p = await project(),
+      a = await task(p.id),
+      b = await task(p.id);
+    const one = await assignment(p.id, a.id),
+      two = await work.create(
+        owner.actor,
+        p.id,
+        b.id,
+        b.revision,
+        {
+          id: randomUUID(),
+          recipientAccessId: one.recipientAccessId,
+          recipientGeneration: one.recipientGeneration,
+          kind: 'PRIMARY',
+        },
+        randomUUID(),
+      );
+    const aggregation = app.get(PersonalAggregation),
+      calendar = app.get(CalendarAggregation);
+    const query = (extra: object = {}) =>
+      c.UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'TASK',
+        sourceKind: 'PROJECT',
+        contextId: p.id,
+        limit: 1,
+        ...extra,
+      });
+    const pending = await aggregation.read(
+      member.actor,
+      query({ resourceKind: 'ASSIGNMENT' }),
+    );
+    expect(pending.items[0]?.actionRequired).toBe(true);
+    expect((await aggregation.read(member.actor, query())).items).toEqual([]);
+    for (const [t, r] of [
+      [a, one],
+      [b, two],
+    ] as const)
+      await work.respond(member.actor, p.id, t.id, r.id, 1, {
+        decision: 'ACCEPTED',
+      });
+    await work.schedule(owner.actor, p.id, a.id, {
+      revision: a.revision,
+      value: {
+        plannedStartAt: '2030-01-07T09:00:00.000Z',
+        dueAt: '2030-01-08T10:00:00.000Z',
+        scheduledDate: null,
+      },
+    });
+    const activity = await aggregation.read(
+      member.actor,
+      query({ resourceKind: 'ACTIVITY', limit: 100 }),
+    );
+    expect(activity.items.length).toBeGreaterThan(0);
+    expect(
+      activity.items.every(
+        (i) => i.resourceType === 'TASK_CHANGE' && i.source.projectId === p.id,
+      ),
+    ).toBe(true);
+    const first = await aggregation.read(member.actor, query());
+    expect(first.items).toHaveLength(1);
+    expect(first.nextCursor).not.toBeNull();
+    const next = await aggregation.read(
+      member.actor,
+      query({ cursor: first.nextCursor }),
+    );
+    expect(new Set([...first.items, ...next.items].map((i) => i.id))).toEqual(
+      new Set([a.id, b.id]),
+    );
+    expect(first.items[0]!.source).toMatchObject({
+      kind: 'PROJECT',
+      projectId: p.id,
+      spaceId: p.id,
+    });
+    await expect(
+      aggregation.read(outsider.actor, query({ cursor: first.nextCursor })),
+    ).rejects.toHaveProperty('status', 400);
+    expect((await aggregation.read(outsider.actor, query())).items).toEqual([]);
+    const dated = await calendar.read(
+      member.actor,
+      c.UnifiedCalendarQuerySchema.parse({
+        from: '2030-01-08',
+        to: '2030-01-09',
+        sourceKind: 'PROJECT',
+        contextId: p.id,
+        kind: 'TASK',
+        dateKind: 'DUE',
+      }),
+    );
+    expect(dated.items.map((i) => i.resourceId)).toEqual([a.id]);
+    expect(dated.items[0]!.dateKind).toBe('DUE');
+    const outage = vi.spyOn(work, 'unified').mockRejectedValueOnce(
+      new ServiceUnavailableException({
+        code: 'SYNTHETIC_SOURCE_UNAVAILABLE',
+      }),
+    );
+    try {
+      await expect(
+        aggregation.read(member.actor, query()),
+      ).rejects.toHaveProperty('status', 503);
+    } finally {
+      outage.mockRestore();
+    }
+    await service.changeMembership(
+      owner.actor,
+      p.id,
+      one.recipientAccessId,
+      1,
+      { state: 'REVOKED', memberRole: 'MEMBER' },
+    );
+    expect((await aggregation.read(member.actor, query())).items).toEqual([]);
+    expect(
+      await client.task.count({ where: { id: { in: [a.id, b.id] } } }),
+    ).toBe(2);
+  });
+  it('C09: scoped activity batches keep the SQL budget constant as real Task history grows', async () => {
+    const p = await project();
+    await task(p.id);
+    const q = c.UnifiedPersonalQuerySchema.parse({
+      resourceKind: 'ACTIVITY',
+      sourceKind: 'PROJECT',
+      contextId: p.id,
+      limit: 100,
+    });
+    const aggregation = app.get(PersonalAggregation);
+    const measuredRead = async () => {
+      queryCount = 0;
+      measureQueries = true;
+      try {
+        return {
+          page: await aggregation.read(owner.actor, q),
+          queries: queryCount,
+        };
+      } finally {
+        measureQueries = false;
+      }
+    };
+    const small = await measuredRead();
+    expect(small.page.items).toHaveLength(1);
+    for (let i = 0; i < 24; i++) await task(p.id);
+    const large = await measuredRead();
+    expect(large.page.items).toHaveLength(25);
+    expect(large.queries).toBeLessThanOrEqual(small.queries + 2);
+    expect(large.queries).toBeLessThan(80);
+    process.stdout.write(
+      'Personal aggregation SQL budget: one=' +
+        small.queries +
+        '; twentyFive=' +
+        large.queries +
+        '\n',
+    );
+    expect(new Set(large.page.items.map((i) => i.id)).size).toBe(25);
   });
   it('keeps pending assignments in authorized preview and accepted work in a separate source projection', async () => {
     const p = await project(),

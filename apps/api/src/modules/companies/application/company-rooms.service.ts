@@ -126,6 +126,102 @@ export class CompanyRoomsService {
       },
     );
   }
+  unifiedCalendar(
+    actor: RequestActor,
+    id: string,
+    scopeId: string,
+    q: c.UnifiedCalendarQuery & { timezone: string },
+  ) {
+    const start = this.bounds(q.from, q.timezone).start,
+      end = this.bounds(q.to, q.timezone).start;
+    return this.op.read(actor, id, scopeId, async (s) => {
+      const rows = await s.tx.companyResourceAllocation.findMany({
+        where: {
+          spaceId: s.spaceId,
+          scopeId: s.scopeId,
+          memberAccessId: s.me.accessId,
+          memberGeneration: s.me.generation,
+          state: { in: ['ALLOCATED', 'RETURNED'] },
+          startAt: { lt: end },
+          endAt: { gt: start },
+        },
+        orderBy: { id: 'asc' },
+        take: 2001,
+      });
+      if (rows.length > 2000)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      const profiles = await s.tx.companyRoomProfile.findMany({
+        where: {
+          spaceId: s.spaceId,
+          scopeId: s.scopeId,
+          resourceId: { in: rows.map((r) => r.resourceId) },
+        },
+      });
+      const resources = new Map(
+        (
+          await s.tx.companyResource.findMany({
+            where: {
+              spaceId: s.spaceId,
+              scopeId: s.scopeId,
+              state: 'ACTIVE',
+              id: { in: profiles.map((p) => p.resourceId) },
+            },
+            select: { id: true, title: true },
+          })
+        ).map((r) => [r.id, r.title]),
+      );
+      const titles = new Map(
+        (
+          await s.tx.companyRoomBookingTitle.findMany({
+            where: {
+              spaceId: s.spaceId,
+              allocationId: { in: rows.map((r) => r.id) },
+            },
+            select: { allocationId: true, title: true },
+          })
+        ).map((t) => [t.allocationId, t.title]),
+      );
+      return rows
+        .filter((r) => resources.has(r.resourceId) && this.busy(r).to > start)
+        .map((r) => {
+          const times = this.busy(r);
+          const path =
+            '/api/v1/companies/' +
+            id +
+            '/contexts/' +
+            scopeId +
+            '/allocations/' +
+            r.id;
+          return c.UnifiedCalendarItemSchema.parse({
+            identity: 'room-booking:' + r.id,
+            resourceId: r.id,
+            source: c.unifiedItem({
+              kind: 'COMPANY',
+              contextId: scopeId,
+              spaceId: id,
+              resourceKind: 'ASSIGNMENT',
+              id: r.id,
+              state: r.state,
+              path,
+            }).source,
+            kind: 'ROOM_BOOKING',
+            title: titles.get(r.id) ?? resources.get(r.resourceId),
+            revision: r.revision,
+            state: r.state,
+            startAt: times.from.toISOString(),
+            endAt: times.to.toISOString(),
+            startDate: null,
+            endDate: null,
+            timezone: q.timezone,
+            dateKind: null,
+            occurrence: null,
+            navigation: { method: 'GET', path },
+          });
+        });
+    });
+  }
   rooms(
     actor: RequestActor,
     id: string,

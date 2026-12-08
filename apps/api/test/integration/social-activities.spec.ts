@@ -1,3 +1,5 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { UnifiedPersonalQuerySchema } from '@mehran/api-contracts';
 import 'reflect-metadata';
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
 import { randomUUID, randomBytes } from 'node:crypto';
@@ -268,6 +270,20 @@ describe('P6-02 Activities and P6-03 shared expenses', () => {
       [a.id, 'INVITED'],
     ]);
     expect(Object.keys(mine.items[0]!)).not.toContain('description');
+    const preview = await app.get(PersonalAggregation).read(
+      bob.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'ACTIVITY',
+        sourceKind: 'SOCIAL',
+        contextId: a.id,
+      }),
+    );
+    expect(preview.items[0]).toMatchObject({
+      id: a.id,
+      actionRequired: true,
+      navigation: { path: '/api/v1/social-activities' },
+    });
+    expect(JSON.stringify(preview)).not.toContain('Private plan');
     await status(activities.read(bob.actor, a.id), 403);
     await status(planning.items(bob.actor, a.id, page), 403);
     await status(activities.read(carol.actor, a.id), 404);
@@ -282,6 +298,17 @@ describe('P6-02 Activities and P6-03 shared expenses', () => {
       description: 'Private plan',
       seatsTaken: 2,
     });
+    const aggregate = app.get(PersonalAggregation),
+      q = UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'ACTIVITY',
+        sourceKind: 'SOCIAL',
+        contextId: a.id,
+      });
+    const projection = await aggregate.read(bob.actor, q);
+    expect(projection.items.map((i) => i.id)).toEqual([a.id]);
+    expect(projection.items[0]?.resourceType).toBe('SOCIAL_ACTIVITY');
+    expect(JSON.stringify(projection)).not.toContain('Private plan');
+    expect((await aggregate.read(carol.actor, q)).items).toEqual([]);
     const people = await activities.participants(bob.actor, a.id, page);
     expect(people.items.map((p) => p.displayName).sort()).toEqual([
       'Alice',
@@ -298,6 +325,7 @@ describe('P6-02 Activities and P6-03 shared expenses', () => {
       key(),
     );
     await status(activities.read(bob.actor, a.id), 404);
+    expect((await aggregate.read(bob.actor, q)).items).toEqual([]);
     await status(
       activities.rsvp(bob.actor, a.id, { rsvp: 'GOING' }, key()),
       404,

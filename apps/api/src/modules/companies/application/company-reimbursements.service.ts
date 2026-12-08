@@ -1,3 +1,4 @@
+import type { FinancialReferenceData } from './financial-reference-data.js';
 import {
   Inject,
   Injectable,
@@ -123,25 +124,41 @@ export class CompanyReimbursementsService implements OnModuleInit {
     });
     return v;
   }
-  async current(s: StaffContext, r: CompanyReimbursementRequest) {
-    const b = await this.bucket(s, r.bucketId),
-      expense = await this.finance.expenseRow(s, b.expenseId);
+  async current(
+    s: StaffContext,
+    r: CompanyReimbursementRequest,
+    read?: FinancialReferenceData,
+  ) {
+    const b = read
+        ? read.get(read.buckets, r.bucketId)
+        : await this.bucket(s, r.bucketId),
+      expense = read
+        ? read.get(read.expenses, b.expenseId)
+        : await this.finance.expenseRow(s, b.expenseId);
     if (
       expense.state !== 'APPROVED' ||
       expense.effectiveVersionId !== r.expenseVersionId
     )
       throw new ConflictException({ code: 'REIMBURSEMENT_SOURCE_SUPERSEDED' });
-    const v = await this.finance.version(s, b.expenseId, r.expenseVersionId);
+    const v = read
+      ? read.get(read.versions, r.expenseVersionId)
+      : await this.finance.version(s, b.expenseId, r.expenseVersionId);
+    if (v.expenseId !== b.expenseId) throw new NotFoundException();
     if (
       v.payerAccessId !== r.beneficiaryAccessId ||
       v.payerGeneration !== r.beneficiaryGeneration ||
       v.currency !== b.currency
     )
       throw new ConflictException();
-    await this.op.member(s, {
-      accessId: r.beneficiaryAccessId,
-      generation: r.beneficiaryGeneration,
-    });
+    await (read
+      ? read.member({
+          accessId: r.beneficiaryAccessId,
+          generation: r.beneficiaryGeneration,
+        })
+      : this.op.member(s, {
+          accessId: r.beneficiaryAccessId,
+          generation: r.beneficiaryGeneration,
+        }));
     return b;
   }
   async sums(

@@ -132,7 +132,17 @@ export class Store implements CalendarTransaction {
   }
   async event(id: string) {
     const row = await this.tx.calendarEvent.findFirst({
-      where: this.where({ id }),
+      where: this.where({
+        id,
+        ...('shared' in this.scope && this.scope.includeEventIds
+          ? {
+              OR: [
+                { id: { in: this.scope.includeEventIds } },
+                { seriesId: { in: this.scope.includeEventIds } },
+              ],
+            }
+          : {}),
+      }),
     });
     if (!row) throw new NotFoundException();
     return this.eventView(row);
@@ -143,6 +153,9 @@ export class Store implements CalendarTransaction {
         seriesId: null,
         deletedAt: null,
         ...after(position),
+        ...('shared' in this.scope && this.scope.includeEventIds
+          ? { id: { in: this.scope.includeEventIds } }
+          : {}),
         ...('shared' in this.scope && this.scope.excludeEventIds?.length
           ? { NOT: { id: { in: this.scope.excludeEventIds } } }
           : {}),

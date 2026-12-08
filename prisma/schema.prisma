@@ -123,6 +123,7 @@ model AuthVerification {
 
 // Application-owned account foundation; business models are added only in their approved batches.
 model UserSettings {
+  localeExplicit Boolean @default(true)
   firstRecordedLoginAt DateTime? @db.Timestamptz(3)
   lastRecordedLoginAt DateTime? @db.Timestamptz(3)
   signInHistoryComplete Boolean @default(false)
@@ -608,6 +609,8 @@ model Label {
   spaceId   String      @db.Uuid
   space     Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   name      String      @db.VarChar(100)
+  color     String?     @db.VarChar(7)
+  archivedAt DateTime?  @db.Timestamptz(3)
   revision  Int         @default(1)
   createdAt DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt DateTime    @updatedAt @db.Timestamptz(3)
@@ -1456,6 +1459,7 @@ model MoodEntry {
 }
 
 model CaptureItem {
+  voiceDetachedAt DateTime? @db.Timestamptz(3)
   origin String? @db.VarChar(12)
   snoozedUntil DateTime? @db.Timestamptz(3)
   targetEventId String? @db.Uuid
@@ -1493,6 +1497,22 @@ model CaptureItem {
   @@unique([spaceId, id])
   @@unique([spaceId, targetTransactionId])
   @@index([spaceId, state, createdAt, id])
+}
+
+model CaptureVoiceCleanup {
+  id String @id @default(uuid()) @db.Uuid
+  spaceId String @db.Uuid
+  captureId String @db.Uuid
+  fileId String @db.Uuid
+  state String @default("PENDING") @db.VarChar(16)
+  attempts Int @default(0)
+  nextAt DateTime @default(now()) @db.Timestamptz(3)
+  leaseUntil DateTime? @db.Timestamptz(3)
+  failureCode String? @db.VarChar(40)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  @@unique([spaceId, captureId, fileId])
+  @@index([state, nextAt, id])
 }
 
 model FinancialAccount {
@@ -8392,6 +8412,7 @@ queueId String @db.Uuid
 assigneeAdminId String? @db.Uuid
 subject String @db.VarChar(200)
 category String @db.VarChar(80)
+  categoryId String? @db.Uuid
 priority String @default("NORMAL") @db.VarChar(10)
 state String @default("NEW") @db.VarChar(24)
 revision Int @default(1)
@@ -8423,6 +8444,7 @@ createdAt DateTime @default(now()) @db.Timestamptz(3)
 }
 
 model ModerationCase {
+  reasonId String? @db.Uuid
  targetScopeId String? @db.Uuid
 id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
 reporterUserId String? @db.Uuid
@@ -8453,6 +8475,44 @@ createdAt DateTime @default(now()) @db.Timestamptz(3)
 updatedAt DateTime @default(now()) @db.Timestamptz(3)
 @@index([state,id])
 @@index([targetUserId,restrictionUntil])
+}
+
+model SupportCategory {
+  id String @id @default(uuid()) @db.Uuid
+  key String @unique @db.VarChar(80)
+  queueId String @db.Uuid
+  name String @db.VarChar(80)
+  description String? @db.VarChar(2000)
+  translations Json @default("[]")
+  enabled Boolean @default(true)
+  position Int @default(0)
+  archivedAt DateTime? @db.Timestamptz(3)
+  revision Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([id, queueId])
+  @@index([queueId, enabled, position, id])
+}
+
+model ModerationReason {
+  id String @id @default(uuid()) @db.Uuid
+  key String @unique @db.VarChar(80)
+  name String @db.VarChar(80)
+  description String? @db.VarChar(2000)
+  translations Json @default("[]")
+  enabled Boolean @default(true)
+  position Int @default(0)
+  archivedAt DateTime? @db.Timestamptz(3)
+  revision Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  targets ModerationReasonTarget[]
+  @@index([enabled, position, id])
+}
+
+model ModerationReasonTarget {
+  reasonId String @db.Uuid
+  kind String @db.VarChar(20)
+  reason ModerationReason @relation(fields: [reasonId], references: [id], onDelete: Cascade)
+  @@id([reasonId, kind])
 }
 
 model P4CaseEvent {

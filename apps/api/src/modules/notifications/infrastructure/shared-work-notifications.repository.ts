@@ -89,11 +89,11 @@ export class SharedWorkNotificationsRepository extends SharedWorkNotifications {
     tx: Prisma.TransactionClient,
     a: SharedAuthority,
     spaces: string[],
-    assignments: string[],
+    assignments: string[] | null,
     after: string | undefined,
     limit: number,
   ) {
-    if (!spaces.length || !assignments.length) return [];
+    if (!spaces.length || assignments?.length === 0) return [];
     const targets = await Promise.all(
       spaces.map(async (scopeId) => {
         const proof = a.require(tx, scopeId, 'task.read');
@@ -110,7 +110,7 @@ export class SharedWorkNotificationsRepository extends SharedWorkNotifications {
       await tx.sharedAssignmentNotification.findMany({
         where: {
           OR: targets,
-          assignmentId: { in: assignments },
+          ...(assignments ? { assignmentId: { in: assignments } } : {}),
           ...(after ? { id: { gt: after } } : {}),
         },
         orderBy: { id: 'asc' },

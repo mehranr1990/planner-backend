@@ -26,7 +26,12 @@ export type SharedCalendarCommand =
       query: { limit?: string; cursor?: string };
       excludeEventIds?: string[];
     }
-  | { kind: 'VIEW'; query: c.CalendarRangeQuery; excludeEventIds?: string[] };
+  | {
+      kind: 'VIEW';
+      query: c.CalendarRangeQuery;
+      excludeEventIds?: string[];
+      includeEventIds?: string[];
+    };
 export abstract class SharedCalendar {
   abstract cleanup(
     tx: Prisma.TransactionClient,

@@ -3,6 +3,25 @@ import type * as c from '@mehran/api-contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import type { SharedAuthority } from '../../spaces/public/index.js';
 export abstract class SharedGoals {
+  abstract periodProjection(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    sources: { spaceId: string; scopeId: string; id: string }[],
+  ): Promise<Map<string, { targetDate: string | null; timezone: string }>>;
+  abstract scopeProjection(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    scopes: { spaceId: string; scopeId: string }[],
+    after?: string,
+  ): Promise<
+    {
+      goal: z.infer<typeof c.SharedGoalSchema>;
+      spaceId: string;
+      scopeId: string;
+      targetDate: string | null;
+      timezone: string;
+    }[]
+  >;
   /** Internal locator hints expose no body and never confer resource authority. */
   abstract hint(
     id: string,

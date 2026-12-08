@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import { it, expect } from 'vitest';
 import { createOpenApiDocument } from '../../packages/api-contracts/src/openapi.js';
-import { apiSignatures, assertApiCompatible } from './openapi-compatibility.js';
+import {
+  apiSignatures,
+  assertApiCompatible,
+  approvedPersonalFinalHash,
+} from './openapi-compatibility.js';
 it('freezes the exact Personal additions and preserves security, export and finance contracts', () => {
   const transitions = JSON.parse(
     fs.readFileSync(
@@ -23,7 +27,9 @@ it('freezes the exact Personal additions and preserves security, export and fina
       / \/api\/v1\/(?:tasks|task-templates|saved-task-filters|goals|habits|capture|search|sync)(?:[ /]|$)/,
     );
     expect(key).not.toContain(' security');
-    expect(signatures[key]).toBe(value.approved);
+    expect(signatures[key]).toBe(
+      approvedPersonalFinalHash(key, value.approved),
+    );
   }
   expect(() => assertApiCompatible(document, baseline)).not.toThrow();
   const broken = structuredClone(document);

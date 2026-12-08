@@ -80,6 +80,8 @@ const labelView = (label: LabelRecord) =>
   LabelSchema.parse({
     id: label.id,
     name: label.name,
+    color: label.color,
+    archivedAt: iso(label.archivedAt),
     revision: label.revision,
     createdAt: iso(label.createdAt),
     updatedAt: iso(label.updatedAt),
@@ -525,7 +527,11 @@ export class TasksService {
       labelView(await this.repository.read(scope).label(id)),
     );
   }
-  labels(scope: AuthorizedSpace, query: TaskCursorQuery, taskId?: string) {
+  labels(
+    scope: AuthorizedSpace,
+    query: TaskCursorQuery & { archived?: 'true' | 'false' },
+    taskId?: string,
+  ) {
     return this.operation(scope, taskId, async () => {
       const page = await this.repository.read(scope).labels(query, taskId);
       return LabelPageSchema.parse({
@@ -534,10 +540,10 @@ export class TasksService {
       });
     });
   }
-  createLabel(scope: AuthorizedSpace, name: string) {
+  createLabel(scope: AuthorizedSpace, name: string, color?: string | null) {
     return this.operation(scope, undefined, () =>
       this.repository.transaction(scope, async (tx) =>
-        labelView(await tx.insertLabel(normalizeTitle(name))),
+        labelView(await tx.insertLabel(normalizeTitle(name), color)),
       ),
     );
   }
@@ -545,18 +551,38 @@ export class TasksService {
     scope: AuthorizedSpace,
     id: string,
     expected: number,
-    name: string,
+    input:
+      | string
+      | {
+          name?: string | undefined;
+          color?: string | null | undefined;
+          archived?: boolean | undefined;
+        },
   ) {
     return this.operation(scope, id, () =>
       this.repository.transaction(scope, async (tx) => {
         const before = await tx.label(id);
         revision(before, expected);
-        const normalized = normalizeTitle(name);
-        return labelView(
-          before.name === normalized
-            ? before
-            : await tx.updateLabel(before, normalized),
-        );
+        const patch = typeof input === 'string' ? { name: input } : input;
+        const data = {
+          ...(patch.name !== undefined
+            ? { name: normalizeTitle(patch.name) }
+            : {}),
+          ...(patch.color !== undefined ? { color: patch.color } : {}),
+          ...(patch.archived !== undefined
+            ? {
+                archivedAt: patch.archived
+                  ? (before.archivedAt ?? new Date())
+                  : null,
+              }
+            : {}),
+        };
+        const same =
+          (data.name === undefined || data.name === before.name) &&
+          (data.color === undefined || data.color === before.color) &&
+          (data.archivedAt === undefined ||
+            data.archivedAt?.getTime() === before.archivedAt?.getTime());
+        return labelView(same ? before : await tx.updateLabel(before, data));
       }),
     );
   }

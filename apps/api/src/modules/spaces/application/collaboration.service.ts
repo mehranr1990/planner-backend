@@ -1003,6 +1003,31 @@ export class CollaborationService {
       },
     );
   }
+  async invitationLocations(actor: RequestActor, ids: string[]) {
+    if (ids.length > 100) throw new BadRequestException();
+    return this.db.client.$transaction(async (tx) => {
+      await this.kernel.personalIdentity(tx, actor);
+      const identity = await this.identity.current(tx, actor.userId);
+      if (!identity?.emailVerified) throw new NotFoundException();
+      return tx.contextInvitation.findMany({
+        where: {
+          id: { in: ids },
+          state: 'PENDING',
+          expiresAt: { gt: new Date() },
+          OR: [
+            { recipientUserId: actor.userId },
+            { recipientEmail: this.identity.canonicalEmail(identity.email) },
+          ],
+        },
+        select: {
+          id: true,
+          spaceId: true,
+          scopeId: true,
+          companyScopeId: true,
+        },
+      });
+    });
+  }
   /** Recipient-only metadata. Acceptance requires a one-time proof (issued in-app via issueRecipientProof). */
   async pendingOffers(
     actor: RequestActor,

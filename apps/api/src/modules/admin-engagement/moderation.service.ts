@@ -1,3 +1,5 @@
+import { evidenceView } from './evidence-view.js';
+import { EngagementCatalogs } from './engagement-catalogs.js';
 import { permits } from '../../platform/admin/admin-policy.js';
 import { withEngagementContext } from '../spaces/public/engagement-availability.js';
 import { engagementIdentity } from '../account/public/engagement.js';
@@ -46,6 +48,7 @@ import {
 export class ModerationService {
   constructor(
     @Inject(EngagementCore) private readonly core: EngagementCore,
+    @Inject(EngagementCatalogs) private readonly catalogs: EngagementCatalogs,
     @Inject(AdminAccounts) private readonly accounts: AdminAccounts,
     @Inject(AdminSpaces) private readonly spaces: AdminSpaces,
     @Inject(SharedKernel) private readonly kernel: SharedKernel,
@@ -68,7 +71,7 @@ export class ModerationService {
       ]);
       return json({
         ...row,
-        evidence: evidence.slice(0, 100),
+        evidence: evidence.slice(0, 100).map(evidenceView),
         history: history.slice(0, 100),
         truncated: evidence.length > 100 || history.length > 100,
       });
@@ -98,7 +101,7 @@ export class ModerationService {
             throw new ForbiddenException({ code: 'RATE_LIMITED' });
           const targets: Prisma.ModerationCaseUncheckedCreateInput = {
             sourceKind: b.kind,
-            category: b.category,
+            ...(await this.catalogs.reason(tx, b.reasonId, b.kind, b.category)),
             description: b.description,
             reporterUserId: actor.userId,
             dedupHash: hash(
@@ -108,7 +111,7 @@ export class ModerationService {
                 ':' +
                 b.targetId +
                 ':' +
-                b.category +
+                (b.reasonId ?? b.category) +
                 ':' +
                 new Date().toISOString().slice(0, 10),
             ),

@@ -1,3 +1,8 @@
+import { SpacesService } from './spaces.service.js';
+import { APP_CONFIG } from '../../../bootstrap/configuration.module.js';
+import type { AppConfig } from '../../../bootstrap/environment.js';
+import { personalRetentionPolicy } from './personal-retention.js';
+import { writeAudit } from '../../../platform/audit/audit.service.js';
 import {
   Inject,
   Injectable,
@@ -27,6 +32,8 @@ const contexts = c.RetentionContextSchema.options as readonly string[];
 @Injectable()
 export class RetentionSelectionService {
   constructor(
+    @Inject(SpacesService) private readonly spaces: SpacesService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(SharedKernel) private readonly kernel: SharedKernel,
     @Inject(CollaborationService)
@@ -66,7 +73,20 @@ export class RetentionSelectionService {
     return p;
   }
   /** Applicable catalog entries; holds and obligations are never disclosed. */
-  async catalog(query: z.infer<typeof c.RetentionPolicyCatalogQuerySchema>) {
+  async catalog(
+    query: z.infer<typeof c.RetentionPolicyCatalogQuerySchema>,
+    actor?: RequestActor,
+  ) {
+    if (query.context === 'PERSONAL') {
+      if (!actor) throw new NotFoundException();
+      const scope = await this.spaces.authorizePersonal(actor);
+      await this.db.client.$transaction((tx) => scope.fence(tx));
+      return c.RetentionPolicyCatalogSchema.parse({
+        items: [
+          personalRetentionPolicy(this.config.PERSONAL_ERASURE_POLICY_VERSION),
+        ],
+      });
+    }
     this.kernel.assertEnabled();
     const q = c.RetentionPolicyCatalogQuerySchema.parse(query);
     const rows = await this.db.client.sharedRetentionPolicy.findMany({
@@ -78,13 +98,17 @@ export class RetentionSelectionService {
         .map((r) => this.parse(r))
         .filter(
           (p): p is NonNullable<typeof p> =>
-            !!p && p.policy.applicableContexts.includes(q.context),
+            !!p &&
+            p.policy.applicableContexts.some(
+              (context) => context === q.context,
+            ),
         )
         .slice(0, 200)
         .map((p) => this.summary(p)),
     });
   }
   async current(actor: RequestActor, spaceId: string) {
+    if (await this.isPersonal(spaceId)) return this.personal(actor, spaceId);
     this.kernel.assertEnabled();
     const domain = await this.db.client.domainScopeCustody.findUnique({
       where: { scopeId: spaceId },
@@ -132,14 +156,69 @@ export class RetentionSelectionService {
       ],
     );
   }
+  async isPersonal(spaceId: string) {
+    return (
+      (
+        await this.db.client.space.findUnique({
+          where: { id: spaceId },
+          select: { kind: true },
+        })
+      )?.kind === 'PERSONAL'
+    );
+  }
+  private async personal(
+    actor: RequestActor,
+    spaceId: string,
+    change?: { revision: number; version: string },
+  ) {
+    const scope = await this.spaces.authorizePersonal(actor);
+    if (scope.spaceId !== spaceId) throw new NotFoundException();
+    return this.db.client.$transaction(async (tx) => {
+      await scope.fence(tx);
+      const settings = await tx.userSettings.findUniqueOrThrow({
+        where: { userId: actor.userId },
+      });
+      const policy = personalRetentionPolicy(
+        this.config.PERSONAL_ERASURE_POLICY_VERSION,
+      );
+      if (change) {
+        if (settings.revision !== change.revision)
+          throw new ConflictException({ code: 'STALE_REVISION' });
+        if (change.version !== policy.version)
+          throw new ConflictException({
+            code: 'PERSONAL_RETENTION_POLICY_UNAVAILABLE',
+          });
+        await writeAudit(tx, {
+          action: 'PERSONAL_RETENTION_CONFIRM',
+          outcome: 'SUCCEEDED',
+          actorUserId: actor.userId,
+          requestId: actor.requestId,
+          correlationId: actor.correlationId,
+          resourceId: spaceId,
+        });
+      }
+      return c.SpaceRetentionSchema.parse({
+        spaceId,
+        kind: 'PERSONAL',
+        policy,
+        revision: settings.revision,
+        canChange: false,
+      });
+    });
+  }
   async change(
     actor: RequestActor,
     spaceId: string,
     revision: number,
     input: z.infer<typeof c.SpaceRetentionChangeSchema>,
   ) {
-    this.kernel.assertEnabled();
     const body = c.SpaceRetentionChangeSchema.parse(input);
+    if (await this.isPersonal(spaceId))
+      return this.personal(actor, spaceId, {
+        revision,
+        version: body.policyVersion,
+      });
+    this.kernel.assertEnabled();
     if (
       await this.db.client.domainScopeCustody.findUnique({
         where: { scopeId: spaceId },

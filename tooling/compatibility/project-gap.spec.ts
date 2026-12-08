@@ -6,6 +6,7 @@ import {
   apiSignatures,
   assertApiCompatible,
   approvedProjectHash,
+  approvedPersonalFinalHash,
 } from './openapi-compatibility.js';
 import { historicalCompanyCustodyResponses } from './company-custody-responses.js';
 it('freezes all 36 Project gap operations and permits only the exact approved prior-contract transitions', () => {
@@ -33,10 +34,14 @@ it('freezes all 36 Project gap operations and permits only the exact approved pr
   assertApiCompatible(doc, frozen);
   const signatures = apiSignatures(historicalCompanyCustodyResponses(doc));
   for (const [key, change] of Object.entries(extensions)) {
-    expect(signatures[key]).toBe(change.approved);
+    expect(signatures[key]).toBe(
+      approvedPersonalFinalHash(key, change.approved),
+    );
     expect(key).not.toMatch(/ security$/);
     for (const previous of change.previous)
-      expect(approvedProjectHash(key, previous)).toBe(change.approved);
+      expect(approvedProjectHash(key, previous)).toBe(
+        approvedPersonalFinalHash(key, change.approved),
+      );
   }
   const changed = structuredClone(doc) as unknown as {
     paths: Record<

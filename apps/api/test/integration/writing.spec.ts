@@ -1,3 +1,7 @@
+import { VoiceCleanup } from '../../src/modules/capture/public/index.js';
+import { FilesService } from '../../src/platform/storage/files.service.js';
+import { SpacesService } from '../../src/modules/spaces/public/index.js';
+import { PrivacyGate } from '../../src/platform/authorization/privacy-gate.js';
 import { cleanupFixtureIdentities } from '../support/fixture-cleanup.js';
 import {
   beforeAll,
@@ -802,12 +806,119 @@ describe('P1-08 private writing, capture and personal search', () => {
       });
     expect(converted.voiceFileId).toBe(f.id);
     expect(converted.text).toBe('');
+    await call(a, 'delete', '/files/voice/' + f.id).expect(409);
+    const detached = await call(
+      a,
+      'patch',
+      '/capture/' + converted.id,
+      converted.revision,
+    )
+      .send({ voiceFileId: null })
+      .expect(200);
+    expect(detached.body.state).toBe('TRIAGED');
+    expect(detached.body.targetNoteId).toBe(converted.targetNoteId);
     await call(a, 'delete', '/files/voice/' + f.id).expect(204);
     await request(app.getHttpServer())
       .get(f.download!.url)
       .set('Cookie', a.cookie)
       .set('Origin', origin)
       .expect(404);
+  });
+  it('C08: persists cleanup, preserves other references, bounds retries and reconciles a crashed final attempt', async () => {
+    const f = await uploadVoice();
+    const item = await capture({
+      type: 'VOICE_MEMO',
+      text: '',
+      voiceFileId: f.id,
+    });
+    const task = (
+      await call(a, 'post', '/tasks')
+        .send({ title: 'Independent file reference' })
+        .expect(201)
+    ).body;
+    const bound = await request(app.getHttpServer())
+      .put('/api/v1/tasks/' + task.id + '/attachments/' + f.id)
+      .set('Cookie', a.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + task.revision + '"')
+      .send({})
+      .expect(200);
+    await call(a, 'patch', '/capture/' + item.id, item.revision)
+      .send({ voiceFileId: null })
+      .expect(200);
+    const pending = (
+      await call(a, 'get', '/capture/' + item.id + '/voice-cleanup').expect(200)
+    ).body.items[0] as { id: string; state: string };
+    expect(pending.state).toBe('PENDING');
+    await call(b, 'get', '/capture/' + item.id + '/voice-cleanup').expect(404);
+    const files = app.get(FilesService);
+    const restarted = () =>
+      new VoiceCleanup(db, files, app.get(SpacesService), app.get(PrivacyGate));
+    for (let n = 0; n < 5; n++) {
+      await db.client.captureVoiceCleanup.update({
+        where: { id: pending.id },
+        data: { nextAt: new Date(0) },
+      });
+      expect(await restarted().consume(pending.id)).toBe(true);
+    }
+    expect(
+      await db.client.captureVoiceCleanup.findUniqueOrThrow({
+        where: { id: pending.id },
+      }),
+    ).toMatchObject({
+      state: 'FAILED',
+      attempts: 5,
+      failureCode: 'FILE_REFERENCED',
+    });
+    expect(
+      await db.client.storedFile.findUniqueOrThrow({ where: { id: f.id } }),
+    ).toMatchObject({ status: 'READY', purgedAt: null });
+    await request(app.getHttpServer())
+      .delete('/api/v1/tasks/' + task.id + '/attachments/' + f.id)
+      .set('Cookie', a.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + bound.body.revision + '"')
+      .expect(200);
+    await call(
+      a,
+      'post',
+      '/capture/' + item.id + '/voice-cleanup/' + pending.id + '/retry',
+    )
+      .set('Idempotency-Key', randomUUID())
+      .send({})
+      .expect(200);
+    expect(await restarted().consume(pending.id)).toBe(true);
+    expect(
+      await db.client.captureVoiceCleanup.findUniqueOrThrow({
+        where: { id: pending.id },
+      }),
+    ).toMatchObject({ state: 'COMPLETED', attempts: 1 });
+    expect(
+      (await db.client.storedFile.findUniqueOrThrow({ where: { id: f.id } }))
+        .purgedAt,
+    ).not.toBeNull();
+    await db.client.captureVoiceCleanup.update({
+      where: { id: pending.id },
+      data: {
+        state: 'RUNNING',
+        attempts: 5,
+        leaseUntil: new Date(0),
+        nextAt: new Date(0),
+        completedAt: null,
+      },
+    });
+    const physical = vi.spyOn(files, 'cleanupDetachedVoice');
+    try {
+      expect(await restarted().consume(pending.id)).toBe(true);
+      expect(physical).not.toHaveBeenCalled();
+    } finally {
+      physical.mockRestore();
+    }
+    expect(
+      await db.client.captureVoiceCleanup.findUniqueOrThrow({
+        where: { id: pending.id },
+      }),
+    ).toMatchObject({ state: 'COMPLETED', attempts: 5 });
   });
   it('denies foreign/not-ready/nonvoice files and rejects mismatched WAV bytes', async () => {
     const f = await uploadVoice(b);

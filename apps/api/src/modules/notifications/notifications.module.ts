@@ -1,3 +1,4 @@
+import { PersonalNotificationAggregation } from './public/personal-aggregation.js';
 import { NotificationCustodyGraph } from './application/notifications-custody-graph.js';
 import { CaptureReminders } from './public/capture-reminders.js';
 import { CaptureRemindersRepository } from './infrastructure/capture-reminders.repository.js';
@@ -33,6 +34,7 @@ export class NotificationsModule {
         tasks,
       ],
       providers: [
+        PersonalNotificationAggregation,
         NotificationCustodyGraph,
         {
           provide: SharedWorkNotifications,
@@ -49,6 +51,7 @@ export class NotificationsModule {
       ],
       controllers: [NotificationsController],
       exports: [
+        PersonalNotificationAggregation,
         CaptureReminders,
         NotificationCustodyGraph,
         NotificationsData,

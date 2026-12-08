@@ -1,3 +1,4 @@
+import { productConfiguration } from '../../../platform/configuration/runtime.js';
 import {
   Inject,
   Injectable,
@@ -351,6 +352,23 @@ export class ProjectPlansService {
       return this.plan(s, id);
     }
     const values = operations();
+    if (
+      values.some(
+        (o) => o.kind === 'CREATE_TASK' && o.task.priority === undefined,
+      )
+    ) {
+      const priority = c.TaskPrioritySchema.parse(
+        await productConfiguration(
+          s.tx,
+          'tasks.defaultPriority',
+          { userId: s.actor.userId, workspaceId: s.scopeId, clientVersion: 1 },
+          'NONE',
+        ),
+      );
+      for (const value of values)
+        if (value.kind === 'CREATE_TASK' && value.task.priority === undefined)
+          value.task.priority = priority;
+    }
     await this.validate(s, values);
     const sources = values
         .filter((o) => o.kind === 'UPDATE_TASK')
@@ -528,7 +546,7 @@ export class ProjectPlansService {
                 id: randomUUID(),
                 title: record.title,
                 description: record.description || null,
-                priority: record.priority || 'NONE',
+                ...(record.priority ? { priority: record.priority } : {}),
               },
               ...(record.estimatedMinutes
                 ? {

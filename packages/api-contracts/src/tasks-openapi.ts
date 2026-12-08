@@ -155,7 +155,7 @@ export function taskPaths(): Record<string, Record<string, unknown>> {
   add('/tasks/{id}/checklist-items/{itemId}', 'delete', t.TaskSchema, {
     revision: true,
   });
-  add('/labels', 'get', t.LabelPageSchema, { query: CursorQuerySchema });
+  add('/labels', 'get', t.LabelPageSchema, { query: t.LabelQuerySchema });
   add('/labels', 'post', t.LabelSchema, {
     input: t.LabelCreateSchema,
     create: true,

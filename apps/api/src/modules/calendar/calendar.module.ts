@@ -33,6 +33,7 @@ export class CalendarModule {
       ],
       controllers: [CalendarController],
       exports: [
+        CalendarService,
         CaptureCalendar,
         CalendarCustodyGraph,
         CalendarData,

@@ -1,3 +1,5 @@
+import { evidenceView } from './evidence-view.js';
+import { EngagementCatalogs } from './engagement-catalogs.js';
 import { withEngagementContext } from '../spaces/public/engagement-availability.js';
 import { SharedKernel } from '../spaces/public/index.js';
 import { checkedPolicy } from './engagement-core.js';
@@ -38,6 +40,7 @@ import {
 export class SupportService {
   constructor(
     @Inject(EngagementCore) private readonly core: EngagementCore,
+    @Inject(EngagementCatalogs) private readonly catalogs: EngagementCatalogs,
     @Inject(SharedKernel) private readonly kernel: SharedKernel,
   ) {}
   async detail(id: string, userId?: string) {
@@ -65,7 +68,7 @@ export class SupportService {
         replies: userId
           ? publicTicketMessages(replies.slice(0, 100))
           : replies.slice(0, 100),
-        evidence: evidence.slice(0, 100),
+        evidence: evidence.slice(0, 100).map(evidenceView),
         history: history.slice(0, 100),
         truncated: [replies, evidence, history].some((r) => r.length > 100),
         ...(!userId
@@ -213,7 +216,12 @@ export class SupportService {
                 ownerUserId: actor.userId,
                 queueId: queue.id,
                 subject: b.subject,
-                category: b.category,
+                ...(await this.catalogs.category(
+                  tx,
+                  b.categoryId,
+                  queue.id,
+                  b.category,
+                )),
                 slaDueAt: ticketSlaDeadline(new Date(), queue.slaMinutes),
               },
             });

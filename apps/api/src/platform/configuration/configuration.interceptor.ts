@@ -21,7 +21,15 @@ export class ConfigurationInterceptor implements NestInterceptor {
   ): Promise<Observable<unknown>> {
     const req = context.switchToHttp().getRequest<ActorRequest>();
     if (req.path.startsWith('/api/v1/admin/')) return next.handle();
-    const binding = trafficBinding(req.path, req.method);
+    let binding = trafficBinding(req.path, req.method);
+    if (
+      binding?.module === 'files' &&
+      binding.operation === 'upload' &&
+      req.method === 'POST' &&
+      req.is('application/json') &&
+      /\/files\/(?:voice\/)?[a-f0-9-]{36}\/complete$/i.test(req.path)
+    )
+      binding = { module: 'files', operation: 'read' };
     if (!binding) return next.handle();
     if (await this.runtime.unconfigured())
       return new ActionObservable((subscriber) =>

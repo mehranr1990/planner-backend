@@ -186,7 +186,22 @@ export const ProjectChangePlanSchema = z.strictObject({
   manifestHash: hash,
   expiresAt: z.iso.datetime(),
   appliedAt: z.iso.datetime().nullable(),
-  operations: z.array(ProjectChangeOperationSchema).max(200),
+  operations: z
+    .array(
+      z.discriminatedUnion('kind', [
+        ProjectCreateTaskOperationSchema.extend({
+          task: ProjectCreateTaskOperationSchema.shape.task.extend({
+            priority: ProjectTaskCreateSchema.shape.priority
+              .unwrap()
+              .default('NONE'),
+          }),
+        }),
+        ProjectUpdateTaskOperationSchema,
+        ProjectComponentOperationSchema,
+        ProjectDependencyOperationSchema,
+      ]),
+    )
+    .max(200),
   sources: z
     .array(
       z.strictObject({
@@ -234,7 +249,7 @@ const templateTask = z.strictObject({
   key: id,
   title: text,
   description: body.nullable(),
-  priority: ProjectTaskCreateSchema.shape.priority,
+  priority: ProjectTaskCreateSchema.shape.priority.unwrap().default('NONE'),
   estimatedMinutes: SharedEstimateInputSchema.shape.estimatedMinutes,
   sectionKey: id.nullable(),
   milestoneKey: id.nullable(),

@@ -1,4 +1,7 @@
-﻿import {
+import { Prisma } from '../../generated/prisma/client.js';
+import type { AdminCommunicationRecipient } from '../../generated/prisma/client.js';
+import { createHash } from 'node:crypto';
+import {
   Injectable,
   Inject,
   NotFoundException,
@@ -161,22 +164,56 @@ export class EngagementQueries {
       );
     }
     if (route === 'GET communications/inbox') {
-      const q = P4Page.parse(input);
-      return json(
-        page(
-          await this.core.db.client.adminCommunicationRecipient.findMany({
-            where: {
-              ...paging(q),
-              userId: actor.userId,
-              channel: 'IN_APP',
-              state: 'SENT',
-            },
-            orderBy: { id: 'asc' },
-            take: q.limit + 1,
-          }),
+      const q = userRoutes[route].schema.parse(input);
+      const binding = createHash('sha256')
+        .update(JSON.stringify({ actor: actor.userId, kind: q.kind ?? null }))
+        .digest('hex');
+      let after = q.after;
+      if (q.cursor) {
+        try {
+          const parsed = JSON.parse(
+            Buffer.from(q.cursor, 'base64url').toString('utf8'),
+          ) as { after: string; binding: string };
+          if (
+            parsed.binding !== binding ||
+            !/^[a-f0-9-]{36}$/i.test(parsed.after)
+          )
+            throw new Error();
+          after = parsed.after;
+        } catch {
+          throw new ConflictException({ code: 'COMMUNICATION_CURSOR_INVALID' });
+        }
+      }
+      return this.core.db.client.$transaction(async (tx) => {
+        await this.core.identity(tx, actor);
+        const kinds =
+          q.kind === 'SYSTEM' ? ['SYSTEM', 'SECURITY'] : q.kind ? [q.kind] : [];
+        const rows = await tx.$queryRaw<
+          (AdminCommunicationRecipient & { canonicalKind: string })[]
+        >(Prisma.sql`
+          SELECT r.*, c.kind AS "canonicalKind" FROM "AdminCommunicationRecipient" r
+          JOIN "AdminCommunication" c ON c.id=r."communicationId"
+          WHERE r."userId"=${actor.userId}::uuid AND r.channel='IN_APP' AND r.state='SENT'
+          ${after ? Prisma.sql`AND r.id > ${after}::uuid` : Prisma.empty}
+          ${kinds.length ? Prisma.sql`AND c.kind IN (${Prisma.join(kinds)})` : Prisma.empty}
+          ORDER BY r.id ASC LIMIT ${q.limit + 1}
+        `);
+        const result = page(
+          rows.map((r) => ({
+            ...r,
+            kind: r.canonicalKind === 'SECURITY' ? 'SYSTEM' : r.canonicalKind,
+          })),
           q.limit,
-        ),
-      );
+        );
+        return json({
+          ...result,
+          nextFilterCursor: result.nextCursor
+            ? Buffer.from(
+                JSON.stringify({ after: result.nextCursor, binding }),
+              ).toString('base64url')
+            : null,
+        });
+      });
     }
     if (route === 'POST communications/inbox/:id/read')
       return this.core.userWork(actor, route, key, json({ id }), async (tx) => {

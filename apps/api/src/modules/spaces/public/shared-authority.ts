@@ -5,6 +5,7 @@ export type SharedAccess = Readonly<{
   spaceId: string;
   scopeId: string;
   actorId: string;
+  userId?: string;
   accessId: string;
   generation: number;
   role: SharedRole | null;

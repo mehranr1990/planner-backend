@@ -1,3 +1,8 @@
+import { taskActivityRows } from './task-activity.js';
+import {
+  assertRuntimeConfiguration,
+  productConfiguration,
+} from '../../../platform/configuration/runtime.js';
 import {
   Injectable,
   Inject,
@@ -9,7 +14,8 @@ import {
 import * as c from '@mehran/api-contracts';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import type { Prisma, Task } from '../../../generated/prisma/client.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import type { Task } from '../../../generated/prisma/client.js';
 import { SharedAuthority } from '../../spaces/public/index.js';
 import { SharedTasks } from '../public/shared-tasks.js';
 import {
@@ -45,6 +51,75 @@ const scheduleView = (r: Task) =>
 export class SharedTasksRepository extends SharedTasks {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {
     super();
+  }
+  async activityProjection(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    scopes: { spaceId: string; scopeId: string }[],
+    q: c.UnifiedProviderQuery,
+    taskIds?: string[],
+  ) {
+    for (const s of scopes)
+      a.require(tx, s.spaceId, 'task.read', undefined, s.scopeId);
+    const rows = await taskActivityRows(tx, scopes, q, taskIds);
+    return rows.map(({ task, ...r }) => {
+      a.require(
+        tx,
+        r.spaceId,
+        'task.read',
+        { kind: 'TASK', id: r.taskId },
+        r.scopeId!,
+      );
+      return { ...r, scopeId: r.scopeId!, title: task.title };
+    });
+  }
+  async workflowInbox(
+    tx: Prisma.TransactionClient,
+    a: SharedAuthority,
+    members: {
+      id: string;
+      spaceId: string;
+      accessId: string;
+      generation: number;
+    }[],
+    after?: string,
+  ) {
+    for (const m of members)
+      a.require(tx, m.spaceId, 'task.read', undefined, m.id);
+    if (!members.length) return [];
+    const admissions = Prisma.join(
+      members.map(
+        (m) =>
+          Prisma.sql`(${m.id}::uuid,${m.accessId}::uuid,${m.generation}::int)`,
+      ),
+    );
+    const rows = await tx.$queryRaw<
+      {
+        id: string;
+        spaceId: string;
+        scopeId: string;
+        taskId: string;
+        title: string;
+        state: string;
+        revision: number;
+        createdAt: Date;
+        expiresAt: Date;
+        actionRequired: boolean;
+      }[]
+    >(Prisma.sql`
+      SELECT p.id,p."spaceId",p."scopeId",p."taskId",t.title,p.state,p.revision,p."createdAt",p."expiresAt",
+        (p."requesterAccessId"<>m.access AND t.revision=p."sourceRevision") AS "actionRequired"
+      FROM "TaskWorkflowApproval" p JOIN "Task" t ON t.id=p."taskId" AND t."scopeId"=p."scopeId" AND t."spaceId"=p."spaceId"
+      JOIN (VALUES ${admissions}) m(scope,access,generation) ON m.scope=p."scopeId"
+      WHERE p.state='REQUESTED' AND p."expiresAt">now() AND t."deletedAt" IS NULL
+        AND ((p."requesterAccessId"=m.access AND p."requesterGeneration"=m.generation)
+          OR EXISTS(SELECT 1 FROM "TaskWorkflowApprover" ap WHERE ap."scopeId"=p."scopeId" AND ap."spaceId"=p."spaceId" AND ap."workflowId"=p."workflowId" AND ap.version=p.version AND ap."edgeId"=p."edgeId" AND ap."accessId"=m.access AND ap.generation=m.generation))
+        ${after ? Prisma.sql`AND p.id>${after}::uuid` : Prisma.empty}
+      ORDER BY p.id LIMIT 2001
+    `);
+    if (rows.length > 2000)
+      throw new BadRequestException({ code: 'AGGREGATION_QUERY_TOO_BROAD' });
+    return rows;
   }
   private async hierarchy(
     tx: Prisma.TransactionClient,
@@ -124,6 +199,15 @@ export class SharedTasksRepository extends SharedTasks {
     revision: number,
   ) {
     const access = a.require(tx, space, 'task.delete', { kind: 'TASK', id });
+    await assertRuntimeConfiguration(
+      tx,
+      {
+        ...(access.userId ? { userId: access.userId } : {}),
+        workspaceId: a.scope(tx, space),
+        clientVersion: 1,
+      },
+      { module: 'tasks', operation: 'delete' },
+    );
     const before = await tx.task.findFirst({
       where: {
         id,
@@ -213,6 +297,15 @@ export class SharedTasksRepository extends SharedTasks {
     });
     if (!before) throw new NotFoundException();
     if (!input) return scheduleView(before);
+    await assertRuntimeConfiguration(
+      tx,
+      {
+        ...(access.userId ? { userId: access.userId } : {}),
+        workspaceId: a.scope(tx, space),
+        clientVersion: 1,
+      },
+      { module: 'tasks', operation: 'write' },
+    );
     if (before.revision !== input.revision) throw new ConflictException();
     await dependencyScheduleGuard(tx, before, {
       plannedStartAt: input.value.plannedStartAt
@@ -411,6 +504,24 @@ export class SharedTasksRepository extends SharedTasks {
     input: z.infer<typeof c.ProjectTaskCreateSchema>,
   ) {
     const access = a.require(tx, space, 'task.create');
+    const configuration = {
+      ...(access.userId ? { userId: access.userId } : {}),
+      workspaceId: a.scope(tx, space),
+      clientVersion: 1,
+    };
+    await assertRuntimeConfiguration(tx, configuration, {
+      module: 'tasks',
+      operation: 'write',
+    });
+    const priority = c.SharedTaskSchema.shape.priority.parse(
+      input.priority ??
+        (await productConfiguration(
+          tx,
+          'tasks.defaultPriority',
+          configuration,
+          'NONE',
+        )),
+    );
     if (input.parentTaskId)
       await this.hierarchy(tx, a, space, input.id, input.parentTaskId);
     const row = await tx.task.create({
@@ -422,7 +533,7 @@ export class SharedTasksRepository extends SharedTasks {
         createdByActorId: access.actorId,
         title: normalizeTitle(input.title),
         descriptionContent: input.description ?? null,
-        priority: input.priority,
+        priority,
         parentTaskId: input.parentTaskId ?? null,
       },
     });
@@ -450,6 +561,15 @@ export class SharedTasksRepository extends SharedTasks {
         ? 'task.complete'
         : 'task.update';
     const access = a.require(tx, space, action, { kind: 'TASK', id });
+    await assertRuntimeConfiguration(
+      tx,
+      {
+        ...(access.userId ? { userId: access.userId } : {}),
+        workspaceId: a.scope(tx, space),
+        clientVersion: 1,
+      },
+      { module: 'tasks', operation: 'write' },
+    );
     if (
       input.title !== undefined ||
       input.description !== undefined ||

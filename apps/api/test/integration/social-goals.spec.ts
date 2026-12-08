@@ -1,3 +1,5 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { UnifiedPersonalQuerySchema } from '@mehran/api-contracts';
 import 'reflect-metadata';
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
 import { randomUUID, randomBytes } from 'node:crypto';
@@ -305,6 +307,83 @@ describe('P6-05 Social Goals and Challenges', () => {
     await sandbox?.close();
   });
 
+  it('C12: Social membership and opted-in Goals stay typed and private without Task copies', async () => {
+    const g = await group(bob),
+      challenge = await create({ groupId: g.id });
+    await goals.join(bob.actor, challenge.id, key());
+    await submit(bob, challenge, 4);
+    const aggregation = app.get(PersonalAggregation);
+    const personal = await db.space.findFirstOrThrow({
+      where: { kind: 'PERSONAL', ownerUserId: bob.actor.userId },
+    });
+    await db.goal.create({
+      data: {
+        id: challenge.id,
+        spaceId: personal.id,
+        createdByUserId: bob.actor.userId,
+        title: 'Private Goal with the same UUID',
+        horizon: 'SHORT_TERM',
+        timezone: 'UTC',
+      },
+    });
+    const mixed = await aggregation.read(
+      bob.actor,
+      UnifiedPersonalQuerySchema.parse({ resourceKind: 'GOAL', limit: 1 }),
+    );
+    expect(mixed.items).toHaveLength(1);
+    expect(mixed.items[0]?.resourceType).toBe('GOAL');
+    expect(mixed.nextCursor).not.toBeNull();
+    const second = await aggregation.read(
+      bob.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'GOAL',
+        limit: 1,
+        cursor: mixed.nextCursor,
+      }),
+    );
+    expect(second.items).toHaveLength(1);
+    expect(second.items[0]?.resourceType).toBe('SOCIAL_GOAL');
+    expect(mixed.items[0]?.id).toBe(second.items[0]?.id);
+    expect(second.nextCursor).toBeNull();
+    const q = (resourceKind: string) =>
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind,
+        sourceKind: 'SOCIAL',
+        contextId: g.id,
+      });
+    const result = await aggregation.read(bob.actor, q('GOAL'));
+    expect(result.items.map((i) => i.id)).toEqual([challenge.id]);
+    expect(result.items[0]).toMatchObject({
+      resourceKind: 'GOAL',
+      progress: 40,
+      source: { kind: 'SOCIAL', socialGroupId: g.id },
+    });
+    expect((await aggregation.read(dave.actor, q('GOAL'))).items).toEqual([]);
+    const member = await membership(g.id, bob);
+    expect(
+      (await aggregation.read(bob.actor, q('MEMBERSHIP'))).items.map(
+        (i) => i.id,
+      ),
+    ).toEqual([member.id]);
+    expect((await aggregation.read(dave.actor, q('MEMBERSHIP'))).items).toEqual(
+      [],
+    );
+    expect(await db.task.count({ where: { id: challenge.id } })).toBe(0);
+    await collaboration.changeMembership(
+      alice.actor,
+      g.id,
+      member.id,
+      member.revision,
+      { state: 'REVOKED', memberRole: 'MEMBER' },
+    );
+    await expect(aggregation.read(bob.actor, q('GOAL'))).rejects.toHaveProperty(
+      'status',
+      404,
+    );
+    expect((await aggregation.read(bob.actor, q('MEMBERSHIP'))).items).toEqual(
+      [],
+    );
+  });
   it('Group challenge: organizer-only creation, voluntary opt-in, self-reported progress and a completion badge', async () => {
     const g = await group(bob, carol);
     const personalGoals = await db.goal.count();

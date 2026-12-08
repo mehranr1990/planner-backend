@@ -13,3 +13,5 @@ export { TeamCleanupService } from '../application/team-cleanup.service.js';
 export { TeamCompanyAssociations } from '../application/team-company-associations.js';
 
 export { TeamCustodyGraph } from '../application/teams-custody-graph.js';
+
+export { TeamPersonalAggregation } from './personal-aggregation.js';

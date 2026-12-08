@@ -1,3 +1,4 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
 import {
   TeamCareService,
   TeamMeetingsService,
@@ -429,6 +430,34 @@ describe('P3-04 confidential Team records, disclosure and light meetings', () =>
   }
   it('confines case bodies to three designated readers and denies even an unrelated Owner/Admin and Lead', async () => {
     const f = await fixture('CORRECTIVE', member, viewer);
+    const proposal = await care.propose(
+      member.actor,
+      f.t.id,
+      f.record.id,
+      {
+        id: randomUUID(),
+        sourceRevision: f.record.revision,
+        audience: 'NAMED',
+        recipients: [memberRef(f.r)],
+        summary: 'Approved bounded summary only',
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      },
+      randomUUID(),
+    );
+    const aggregate = app.get(PersonalAggregation),
+      q = c.UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'APPROVAL',
+        resourceType: 'TEAM_DISCLOSURE',
+        sourceKind: 'TEAM',
+        contextId: f.t.id,
+        actionRequired: 'true',
+      });
+    const projected = await aggregate.read(reviewer.actor, q);
+    expect(projected.items.map((i) => i.id)).toEqual([proposal.id]);
+    expect(JSON.stringify(projected)).not.toMatch(
+      /CONFIDENTIAL|Approved bounded summary/,
+    );
+    expect((await aggregate.read(owner.actor, q)).items).toEqual([]);
     expect(
       (await care.read(member.actor, f.t.id, f.record.id)).evidence,
     ).toContain('CONFIDENTIAL');

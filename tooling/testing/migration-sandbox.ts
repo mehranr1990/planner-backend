@@ -42,6 +42,9 @@ export async function migrationSandbox(environment: NodeJS.ProcessEnv) {
     async query(sql: string, values?: unknown[]) {
       const connection = await pool.connect();
       try {
+        // Transaction recovery must run before SET, which PostgreSQL rejects while aborted.
+        if (sql.trim().toUpperCase() === 'ROLLBACK')
+          return await connection.query('ROLLBACK');
         await connection.query(`SET search_path TO "${schema}"`);
         return await connection.query(sql, values);
       } finally {

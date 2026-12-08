@@ -34,6 +34,8 @@ const empty = new ZodValidationPipe(c.BackendCompletionEmptySchema),
 @Injectable()
 export class RetentionGuard implements CanActivate {
   constructor(
+    @Inject(RetentionSelectionService)
+    private readonly retention: RetentionSelectionService,
     @Inject(CollaborationService)
     private readonly service: CollaborationService,
   ) {}
@@ -45,6 +47,11 @@ export class RetentionGuard implements CanActivate {
       .switchToHttp()
       .getResponse<Response>()
       .setHeader('Cache-Control', 'no-store');
+    const personal =
+      request.query.context === 'PERSONAL' ||
+      (typeof request.params.spaceId === 'string' &&
+        (await this.retention.isPersonal(request.params.spaceId)));
+    if (personal) return true;
     await sharedHttpRequest(
       this.service,
       request,
@@ -64,8 +71,9 @@ export class RetentionController {
   @Get('retention-policies') catalog(
     @Query(new ZodValidationPipe(c.RetentionPolicyCatalogQuerySchema))
     q: z.infer<typeof c.RetentionPolicyCatalogQuerySchema>,
+    @CurrentActor() actor: RequestActor,
   ) {
-    return this.retention.catalog(q);
+    return this.retention.catalog(q, actor);
   }
   @Get('spaces/:spaceId/retention') async current(
     @CurrentActor() actor: RequestActor,

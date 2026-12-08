@@ -1,3 +1,5 @@
+import { personalConfigurationWorkspace } from '../../spaces/public/personal-configuration.js';
+import { productConfiguration } from '../../../platform/configuration/runtime.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type { SettingsPatch } from '@mehran/api-contracts';
 import { DatabaseService } from '../../../platform/database/database.service.js';
@@ -15,10 +17,25 @@ export class SettingsRepository implements SettingsPort {
   forUser(userId: string) {
     return this.database.client.$transaction(async (tx) => {
       await tx.userSettings.createMany({
-        data: [{ userId }],
+        data: [{ userId, localeExplicit: false }],
         skipDuplicates: true,
       });
-      return tx.userSettings.findUniqueOrThrow({ where: { userId } });
+      const row = await tx.userSettings.findUniqueOrThrow({
+        where: { userId },
+      });
+      if (row.localeExplicit) return row;
+      const workspace = await personalConfigurationWorkspace(tx, userId);
+      const locale = await productConfiguration(
+        tx,
+        'platform.locale',
+        {
+          userId,
+          ...(workspace ? { workspaceId: workspace.id } : {}),
+          clientVersion: 1,
+        },
+        'en',
+      );
+      return { ...row, locale: locale === 'fa' ? 'fa' : 'en' };
     });
   }
   update(
@@ -34,7 +51,11 @@ export class SettingsRepository implements SettingsPort {
       });
       const result = await tx.userSettings.updateMany({
         where: { userId, revision: revision ?? before.revision },
-        data: { ...data, revision: { increment: 1 } },
+        data: {
+          ...data,
+          ...(data.locale !== undefined ? { localeExplicit: true } : {}),
+          revision: { increment: 1 },
+        },
       });
       requireOneRevision(result.count);
       if (data.timezone !== undefined && data.timezone !== before.timezone)
@@ -52,7 +73,22 @@ export class SettingsRepository implements SettingsPort {
         correlationId: scope.actor.correlationId,
         changedFields: Object.keys(data) as Array<keyof SettingsPatch>,
       });
-      return tx.userSettings.findUniqueOrThrow({ where: { userId } });
+      const row = await tx.userSettings.findUniqueOrThrow({
+        where: { userId },
+      });
+      if (row.localeExplicit) return row;
+      const workspace = await personalConfigurationWorkspace(tx, userId);
+      const locale = await productConfiguration(
+        tx,
+        'platform.locale',
+        {
+          userId,
+          ...(workspace ? { workspaceId: workspace.id } : {}),
+          clientVersion: 1,
+        },
+        'en',
+      );
+      return { ...row, locale: locale === 'fa' ? 'fa' : 'en' };
     });
   }
 }

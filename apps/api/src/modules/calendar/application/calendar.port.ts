@@ -11,6 +11,7 @@ export type SharedCalendarContext = {
   actor: RequestActor;
   actorId: string;
   excludeEventIds?: string[];
+  includeEventIds?: string[];
   changed: (id: string) => Promise<void>;
   creating: () => Promise<void>;
   created: (id: string) => Promise<void>;

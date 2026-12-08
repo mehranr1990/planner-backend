@@ -1,5 +1,7 @@
 import { EmailDiagnosticsService } from '../../src/modules/admin-management/email-diagnostics.service.js';
 import 'reflect-metadata';
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { UnifiedPersonalQuerySchema } from '@mehran/api-contracts';
 import {
   beforeAll,
   beforeEach,
@@ -837,6 +839,18 @@ describe('P6-01 private social graph and approved Group admission', () => {
   });
   it('discoverable previews contain only explicitly public metadata, never private content/counts/member identity', async () => {
     const g = await group(true);
+    expect(
+      (
+        await app.get(PersonalAggregation).read(
+          bob.actor,
+          UnifiedPersonalQuerySchema.parse({
+            resourceKind: 'MEMBERSHIP',
+            sourceKind: 'SOCIAL',
+            contextId: g.id,
+          }),
+        )
+      ).items,
+    ).toEqual([]);
     expect((await groups.discover(bob.actor, page)).items).toEqual([
       { id: g.id, name: g.name, publicSummary: g.publicSummary },
     ]);
@@ -852,6 +866,24 @@ describe('P6-01 private social graph and approved Group admission', () => {
         { id: randomUUID() },
         randomUUID(),
       );
+    const aggregation = app.get(PersonalAggregation),
+      q = UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'APPROVAL',
+        resourceType: 'SOCIAL_JOIN_REQUEST',
+        sourceKind: 'SOCIAL',
+        contextId: g.id,
+      });
+    expect(
+      (await aggregation.read(alice.actor, q)).items.find(
+        (i) => i.id === pending.id,
+      )?.actionRequired,
+    ).toBe(true);
+    expect(
+      (await aggregation.read(bob.actor, q)).items.find(
+        (i) => i.id === pending.id,
+      )?.actionRequired,
+    ).toBe(false);
+    expect((await aggregation.read(carol.actor, q)).items).toEqual([]);
     await expect(groups.read(bob.actor, g.id)).rejects.toMatchObject({
       status: 404,
     });
@@ -863,6 +895,19 @@ describe('P6-01 private social graph and approved Group admission', () => {
         .state,
     ).toBe('APPROVED');
     expect((await groups.read(bob.actor, g.id)).id).toBe(g.id);
+    expect((await aggregation.read(alice.actor, q)).items).toEqual([]);
+    expect(
+      (
+        await aggregation.read(
+          bob.actor,
+          UnifiedPersonalQuerySchema.parse({
+            resourceKind: 'MEMBERSHIP',
+            sourceKind: 'SOCIAL',
+            contextId: g.id,
+          }),
+        )
+      ).items,
+    ).toHaveLength(1);
     await expect(
       groups.decideJoin(alice.actor, g.id, pending.id, 'approve', 1),
     ).rejects.toMatchObject({ status: 409 });
@@ -1109,6 +1154,18 @@ describe('P6-01 private social graph and approved Group admission', () => {
       randomUUID(),
       1,
     );
+    expect(
+      (
+        await app.get(PersonalAggregation).read(
+          bob.actor,
+          UnifiedPersonalQuerySchema.parse({
+            resourceKind: 'INVITATION',
+            sourceKind: 'SOCIAL',
+            contextId: g.id,
+          }),
+        )
+      ).items,
+    ).toEqual([]);
     await expect(
       groups.decideInvitation(
         bob.actor,

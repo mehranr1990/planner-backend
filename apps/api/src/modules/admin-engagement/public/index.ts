@@ -10,3 +10,5 @@ export { ModerationService } from '../moderation.service.js';
 export { EngagementEvidence } from '../engagement-evidence.js';
 
 export { EngagementWorker } from '../engagement.worker.js';
+
+export { EngagementPersonalAggregation } from './personal-aggregation.js';

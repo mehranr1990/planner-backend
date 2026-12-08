@@ -12,3 +12,5 @@ export {
   filterModuleNotificationUsers,
   filterModuleNotificationMembers,
 } from './module-preferences.js';
+
+export { PersonalNotificationAggregation } from './personal-aggregation.js';

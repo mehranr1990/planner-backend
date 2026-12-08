@@ -160,6 +160,9 @@ class Store implements CaptureTransaction {
           where: this.where({ id: before.id, revision: before.revision }),
           data: {
             ...input,
+            ...(before.voiceFileId && input.voiceFileId === null
+              ? { voiceDetachedAt: new Date() }
+              : {}),
             snoozedUntil:
               input.snoozedUntil === undefined
                 ? before.snoozedUntil
@@ -174,6 +177,23 @@ class Store implements CaptureTransaction {
       ).count !== 1
     )
       throw new ConflictException();
+    if (before.voiceFileId && input.voiceFileId === null) {
+      await this.tx.captureVoiceCleanup.upsert({
+        where: {
+          spaceId_captureId_fileId: {
+            spaceId: this.scope.spaceId,
+            captureId: before.id,
+            fileId: before.voiceFileId,
+          },
+        },
+        create: {
+          spaceId: this.scope.spaceId,
+          captureId: before.id,
+          fileId: before.voiceFileId,
+        },
+        update: {},
+      });
+    }
     const changed = await this.capture(before.id);
     if (changed.type !== 'VOICE_MEMO')
       await appendSyncChanges(this.tx, this.scope, [

@@ -53,6 +53,8 @@ export type ChecklistRecord = {
 export type LabelRecord = {
   id: string;
   name: string;
+  color: string | null;
+  archivedAt: Date | null;
   revision: number;
   createdAt: Date;
   updatedAt: Date;

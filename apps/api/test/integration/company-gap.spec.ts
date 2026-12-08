@@ -1,3 +1,5 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { UnifiedPersonalQuerySchema } from '@mehran/api-contracts';
 import 'reflect-metadata';
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
 import { randomUUID, randomBytes } from 'node:crypto';
@@ -686,6 +688,19 @@ describe('P4-GAP-CLOSURE authorization, state and evidence', () => {
         })
       ).policyVersionId,
     ).toBe(policy.id);
+    const approvals = await app.get(PersonalAggregation).read(
+      admin.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'APPROVAL',
+        sourceKind: 'COMPANY',
+        contextId: f.id,
+      }),
+    );
+    expect(approvals.items.find((i) => i.id === approval.id)).toMatchObject({
+      state: 'ACTIVE',
+      actionRequired: true,
+      source: { kind: 'COMPANY', companyId: f.id },
+    });
     const delegation = await governance.delegation(
       admin.actor,
       f.id,
@@ -699,6 +714,23 @@ describe('P4-GAP-CLOSURE authorization, state and evidence', () => {
       },
       randomUUID(),
     );
+    const delegated = await app.get(PersonalAggregation).read(
+      second.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'APPROVAL',
+        resourceType: 'COMPANY_FINANCIAL_APPROVAL',
+        workspaceId: f.id,
+      }),
+    );
+    expect(
+      delegated.items.find((i) => i.id === approval.id)?.actionRequired,
+    ).toBe(
+      (await flows.actionState(second.actor, f.id, f.id, approval.id)).can
+        .approve,
+    );
+    expect(
+      delegated.items.find((i) => i.id === approval.id)?.actionRequired,
+    ).toBe(true);
     const key = randomUUID();
     const result = await flows.decision(
       second.actor,
@@ -803,6 +835,15 @@ describe('P4-GAP-CLOSURE authorization, state and evidence', () => {
       decision: 'APPROVE',
     });
     expect(first.state).toBe('ACTIVE');
+    const pending = await app.get(PersonalAggregation).read(
+      second.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'APPROVAL',
+        resourceType: 'COMPANY_FINANCIAL_APPROVAL',
+        workspaceId: f.id,
+      }),
+    );
+    expect(pending.items.find((i) => i.id === a.id)?.actionRequired).toBe(true);
     const last = await flows.decision(
       second.actor,
       f.id,

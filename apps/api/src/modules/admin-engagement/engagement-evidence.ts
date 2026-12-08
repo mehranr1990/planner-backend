@@ -1,3 +1,9 @@
+import {
+  assertRuntimeConfiguration,
+  assertConfiguredUpload,
+} from '../../platform/configuration/runtime.js';
+import { SpacesService } from '../spaces/public/index.js';
+import { evidenceView } from './evidence-view.js';
 import type { RequestActor } from '../../platform/auth/request-actor.js';
 import type { AdminCommand } from '../../platform/admin/admin-command.js';
 import { ForbiddenException, ConflictException } from '@nestjs/common';
@@ -27,9 +33,29 @@ import type { Prisma } from '../../generated/prisma/client.js';
 export class EngagementEvidence extends SupportInboundEvidence {
   constructor(
     @Inject(EngagementCore) private readonly core: EngagementCore,
+    @Inject(SpacesService) private readonly spaces: SpacesService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {
     super();
+  }
+  private async admission(
+    tx: Prisma.TransactionClient,
+    ownerUserId: string | null,
+    size: number,
+  ) {
+    const personal = ownerUserId
+      ? await this.spaces.personalMetadata(tx, ownerUserId)
+      : null;
+    const context = {
+      ...(ownerUserId ? { userId: ownerUserId } : {}),
+      ...(personal ? { workspaceId: personal.id } : {}),
+      clientVersion: 1,
+    };
+    await assertRuntimeConfiguration(tx, context, {
+      module: 'files',
+      operation: 'upload',
+    });
+    await assertConfiguredUpload(tx, context, size);
   }
   async stage(
     attachments: readonly InboundAttachment[],
@@ -40,6 +66,9 @@ export class EngagementEvidence extends SupportInboundEvidence {
       result: StagedSupportEvidence[] = [];
     try {
       for (const item of attachments) {
+        await this.core.db.client.$transaction((tx) =>
+          this.admission(tx, ownerUserId, item.content.byteLength),
+        );
         const id = randomUUID(),
           objectKey = randomUUID(),
           attemptId = randomUUID(),
@@ -100,6 +129,11 @@ export class EngagementEvidence extends SupportInboundEvidence {
     });
     if (count + staged.length > 100) throw new PayloadTooLargeException();
     for (const item of staged) {
+      const metadata = await tx.p4Evidence.findUniqueOrThrow({
+        where: { id: item.id },
+        select: { size: true },
+      });
+      await this.admission(tx, ownerUserId, metadata.size);
       await this.core.lock(tx, 'p4-evidence:' + item.id);
       const changed = await tx.p4Evidence.updateMany({
         where: {
@@ -242,9 +276,11 @@ export class EngagementEvidence extends SupportInboundEvidence {
         },
       );
       return json(
-        await this.core.db.client.p4Evidence.findUniqueOrThrow({
-          where: { id: (result as { id: string }).id },
-        }),
+        evidenceView(
+          await this.core.db.client.p4Evidence.findUniqueOrThrow({
+            where: { id: (result as { id: string }).id },
+          }),
+        ),
       );
     } finally {
       await this.cleanup(staged);

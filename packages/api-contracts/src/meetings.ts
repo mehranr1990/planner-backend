@@ -75,6 +75,7 @@ export const MeetingPatchSchema = z
   .refine((v) => Object.keys(v).length > 0)
   .refine((v) => !v.state || !v.event?.status || v.state === v.event.status);
 export const MeetingSchema = z.strictObject({
+  spaceId: id.optional(),
   id,
   kind: z.enum(['INDEPENDENT', 'PROJECT', 'TEAM', 'COMPANY']),
   sourceId: id.nullable(),

@@ -845,31 +845,157 @@ export class SocialPlanningService {
       return c.SocialActivityBusySchema.parse({ items });
     });
   }
+  async unified(
+    actor: RequestActor,
+    q: c.UnifiedProviderQuery,
+  ): Promise<c.UnifiedProviderPage> {
+    this.rt.kernel.assertEnabled();
+    if (q.resourceKind === 'COMMITMENT') {
+      const {
+        after: _after,
+        position: _position,
+        resourceType: _resourceType,
+        from: _from,
+        to: _to,
+        dateKind: _dateKind,
+        status: _status,
+        actionRequired: _action,
+        ...base
+      } = q;
+      const acts = await this.activities.unified(actor, {
+        ...base,
+        resourceKind: 'ACTIVITY',
+        actionRequired: 'false',
+        limit: 2000,
+      });
+      if (acts.items.length > 25)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      const items: c.UnifiedPersonalItem[] = [];
+      for (const hint of acts.items)
+        await this.rt.run(
+          actor,
+          hint.source.socialGroupId,
+          [],
+          async (tx, now, locked) => {
+            const { act, a } = await this.activities.enter(
+              tx,
+              actor,
+              hint.id,
+              now,
+              locked,
+            );
+            this.activities.require(a);
+            const rows = await tx.socialActivityItem.findMany({
+              where: {
+                activityId: act.id,
+                kind: 'CHECKLIST',
+                assigneeParticipantId: a.participant!.id,
+                deletedAt: null,
+                ...(q.after ? { id: { gt: q.after } } : {}),
+              },
+              orderBy: { id: 'asc' },
+              take: 2001,
+            });
+            if (rows.length > 2000)
+              throw new PayloadTooLargeException({
+                code: 'AGGREGATION_QUERY_TOO_BROAD',
+              });
+            for (const r of rows)
+              items.push(
+                c.unifiedItem({
+                  kind: 'SOCIAL',
+                  contextId: act.groupId ?? act.id,
+                  spaceId: act.groupId,
+                  socialGroupId: act.groupId,
+                  resourceKind: 'COMMITMENT',
+                  id: r.id,
+                  title: r.title,
+                  revision: r.revision,
+                  state: r.done ? 'DONE' : 'OPEN',
+                  actionRequired: !r.done,
+                  path: '/api/v1/social-activities/' + act.id + '/items',
+                  startAt: r.startsAt?.toISOString(),
+                  endAt: r.endsAt?.toISOString(),
+                  timezone: act.timezone,
+                }),
+              );
+          },
+        );
+      return {
+        items: items
+          .filter((i) => c.unifiedMatches(i, q))
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .slice(0, q.limit + 1),
+        stamp: socialHash(actor.userId),
+      };
+    }
+    return this.rt.run(actor, null, [], async (tx, now) => {
+      await this.materializeReminders(tx, actor, now);
+      const candidates = await tx.socialNotice.findMany({
+        where: {
+          userId: actor.userId,
+          ...(q.workspaceId ? { groupId: q.workspaceId } : {}),
+          ...(q.after ? { id: { gt: q.after } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: 2001,
+      });
+      if (candidates.length > 2000)
+        throw new PayloadTooLargeException({
+          code: 'AGGREGATION_QUERY_TOO_BROAD',
+        });
+      const rows = await this.visible(tx, actor.userId, candidates, 25);
+      const items = rows.map((r) =>
+        c.unifiedItem({
+          kind: 'SOCIAL',
+          contextId: r.groupId ?? r.activityId ?? r.resourceId,
+          spaceId: r.groupId,
+          socialGroupId: r.groupId,
+          resourceKind: 'NOTIFICATION',
+          id: r.id,
+          state: r.readAt ? 'READ' : 'UNREAD',
+          path: '/api/v1/social-notices',
+          startAt: r.createdAt.toISOString(),
+        }),
+      );
+      return {
+        items: items
+          .filter((i) => c.unifiedMatches(i, q))
+          .slice(0, q.limit + 1),
+        stamp: socialHash(actor.userId),
+      };
+    });
+  }
+  private async materializeReminders(tx: Tx, actor: RequestActor, now: Date) {
+    // Reminders are materialized from authoritative PostgreSQL state when due.
+    const due = await tx.socialActivityParticipant.findMany({
+      where: {
+        userId: actor.userId,
+        state: 'ACTIVE',
+        reminderMinutes: { not: null },
+        activity: { state: 'PLANNED', startsAt: { gt: now } },
+      },
+      include: { activity: { select: { startsAt: true } } },
+      take: 1000,
+    });
+    for (const p of due)
+      if (
+        p.activity.startsAt.getTime() - p.reminderMinutes! * 60000 <=
+        now.getTime()
+      )
+        await this.rt.notify(tx, [actor.userId], {
+          activityId: p.activityId,
+          kind: 'ACTIVITY_REMINDER',
+          resourceId: p.activityId,
+          dedupe: `${p.activityId}:${p.activity.startsAt.toISOString()}:${p.reminderMinutes}`,
+        });
+  }
   async notices(actor: RequestActor, q: Page) {
     this.rt.kernel.assertEnabled();
     return this.rt.run(actor, null, [], async (tx, now) => {
-      // Reminders are materialized from authoritative PostgreSQL state when due.
-      const due = await tx.socialActivityParticipant.findMany({
-        where: {
-          userId: actor.userId,
-          state: 'ACTIVE',
-          reminderMinutes: { not: null },
-          activity: { state: 'PLANNED', startsAt: { gt: now } },
-        },
-        include: { activity: { select: { startsAt: true } } },
-        take: 1000,
-      });
-      for (const p of due)
-        if (
-          p.activity.startsAt.getTime() - p.reminderMinutes! * 60000 <=
-          now.getTime()
-        )
-          await this.rt.notify(tx, [actor.userId], {
-            activityId: p.activityId,
-            kind: 'ACTIVITY_REMINDER',
-            resourceId: p.activityId,
-            dedupe: `${p.activityId}:${p.activity.startsAt.toISOString()}:${p.reminderMinutes}`,
-          });
+      await this.materializeReminders(tx, actor, now);
       const rows = await this.visible(
         tx,
         actor.userId,
@@ -895,7 +1021,63 @@ export class SocialPlanningService {
    * and guest Activity notices are unaffected; a notice about the person's
    * own settlement stays with the retained obligation.
    */
-  private async visible(tx: Tx, userId: string, rows: NoticeRow[]) {
+  private async visible(
+    tx: Tx,
+    userId: string,
+    rows: NoticeRow[],
+    maximumGroups?: number,
+  ) {
+    const participants = new Map(
+      (
+        await tx.socialActivityParticipant.findMany({
+          where: {
+            userId,
+            activityId: {
+              in: [
+                ...new Set(
+                  rows.flatMap((r) => (r.activityId ? [r.activityId] : [])),
+                ),
+              ],
+            },
+          },
+          select: {
+            activityId: true,
+            guest: true,
+            activity: { select: { groupId: true } },
+          },
+        })
+      ).map((p) => [p.activityId, p]),
+    );
+    const retained = new Set(
+      (
+        await tx.socialSettlement.findMany({
+          where: {
+            id: {
+              in: rows
+                .filter((r) => r.kind.startsWith('SETTLEMENT_'))
+                .map((r) => r.resourceId),
+            },
+            OR: [{ payerUserId: userId }, { payeeUserId: userId }],
+          },
+          select: { id: true },
+        })
+      ).map((r) => r.id),
+    );
+    const groupIds = new Set(
+      rows.flatMap((r) => {
+        const p = r.activityId ? participants.get(r.activityId) : null;
+        const id = r.activityId
+          ? p && !p.guest
+            ? p.activity.groupId
+            : null
+          : r.groupId;
+        return id ? [id] : [];
+      }),
+    );
+    if (maximumGroups && groupIds.size > maximumGroups)
+      throw new PayloadTooLargeException({
+        code: 'AGGREGATION_QUERY_TOO_BROAD',
+      });
     const groups = new Map<string, boolean>();
     const member = async (groupId: string) => {
       if (!groups.has(groupId))
@@ -909,21 +1091,12 @@ export class SocialPlanningService {
     for (const r of rows) {
       let groupId = r.groupId;
       if (r.activityId) {
-        const p = await tx.socialActivityParticipant.findFirst({
-          where: { activityId: r.activityId, userId },
-          select: { guest: true, activity: { select: { groupId: true } } },
-        });
+        const p = participants.get(r.activityId);
         groupId = p && !p.guest ? p.activity.groupId : null;
       }
       if (groupId && !(await member(groupId))) {
         const own =
-          r.kind.startsWith('SETTLEMENT_') &&
-          (await tx.socialSettlement.count({
-            where: {
-              id: r.resourceId,
-              OR: [{ payerUserId: userId }, { payeeUserId: userId }],
-            },
-          }));
+          r.kind.startsWith('SETTLEMENT_') && retained.has(r.resourceId);
         if (!own) continue;
       }
       out.push(r);

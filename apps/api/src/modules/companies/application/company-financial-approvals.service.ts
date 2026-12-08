@@ -1,4 +1,8 @@
 import {
+  financialReferenceData,
+  type FinancialReferenceData,
+} from './financial-reference-data.js';
+import {
   Inject,
   Injectable,
   ConflictException,
@@ -45,74 +49,144 @@ export class CompanyFinancialApprovalsService implements OnModuleInit {
     scopeId: string,
     target: string,
   ) {
-    return this.finance.read(actor, id, scopeId, async (s) => {
-      const a = await this.approvalRow(s, target),
-        can = {
-          approve: false,
-          reject: false,
-          escalate: false,
-          restart: false,
-        };
-      let currentStepId: string | null = null;
-      if (a.state === 'ACTIVE')
-        try {
-          await this.source(s, a);
-          const { reviewer, st } = await this.assigned(s, a);
-          currentStepId = st.id;
-          const mine = this.op.self(
-              s,
-              ref(a.requesterAccessId, a.requesterGeneration),
-            ),
-            beneficiary = a.beneficiaryAccessId === s.me.accessId;
-          const delegation = await s.tx.companyApprovalDelegation.findFirst({
-            where: {
-              ...this.op.where(s),
-              workflowVersionId: a.workflowVersionId,
-              delegatorAccessId: reviewer.accessId,
-              delegatorGeneration: reviewer.generation,
-              delegateAccessId: s.me.accessId,
-              delegateGeneration: s.me.generation,
-              validFrom: { lte: s.now },
-              expiresAt: { gt: s.now },
-              revokedAt: null,
-            },
-          });
-          can.approve =
-            !mine &&
-            !beneficiary &&
-            (this.op.self(s, reviewer) ||
-              (this.finance.manager(s) && !!delegation)) &&
-            !(await s.tx.companyFinancialApprovalEvent.findFirst({
+    return this.finance.read(actor, id, scopeId, async (s) =>
+      this.actions(s, await this.approvalRow(s, target)),
+    );
+  }
+  private async actions(
+    s: StaffContext,
+    a: CompanyFinancialApproval,
+    read?: FinancialReferenceData,
+  ) {
+    const target = a.id,
+      can = {
+        approve: false,
+        reject: false,
+        escalate: false,
+        restart: false,
+      };
+    let currentStepId: string | null = null;
+    if (a.state === 'ACTIVE')
+      try {
+        await this.source(s, a, read);
+        const { reviewer, st } = await this.assigned(s, a, read);
+        currentStepId = st.id;
+        const mine = this.op.self(
+            s,
+            ref(a.requesterAccessId, a.requesterGeneration),
+          ),
+          beneficiary = a.beneficiaryAccessId === s.me.accessId;
+        const delegation = read
+          ? read.delegations.find(
+              (d) =>
+                d.workflowVersionId === a.workflowVersionId &&
+                d.delegatorAccessId === reviewer.accessId &&
+                d.delegatorGeneration === reviewer.generation,
+            )
+          : await s.tx.companyApprovalDelegation.findFirst({
               where: {
-                approvalId: target,
-                action: 'APPROVE',
-                createdByActorId: s.root.actorId,
+                ...this.op.where(s),
+                workflowVersionId: a.workflowVersionId,
+                delegatorAccessId: reviewer.accessId,
+                delegatorGeneration: reviewer.generation,
+                delegateAccessId: s.me.accessId,
+                delegateGeneration: s.me.generation,
+                validFrom: { lte: s.now },
+                expiresAt: { gt: s.now },
+                revokedAt: null,
               },
-            }));
-          can.reject = can.approve;
-          can.escalate =
-            !a.escalated &&
-            !!st.alternateAccessId &&
-            (mine || this.finance.manager(s));
-          can.restart = mine;
-        } catch (e) {
-          if (
-            !(e instanceof NotFoundException) &&
-            !(e instanceof ForbiddenException) &&
-            !(e instanceof ConflictException)
-          )
-            throw e;
-        }
-      return c.CompanyApprovalActionStateSchema.parse({
-        id: a.id,
-        revision: a.revision,
-        state: a.state,
-        currentStepId,
-        policyVersionId: a.policyVersionId,
-        can,
-      });
+            });
+        can.approve =
+          !mine &&
+          !beneficiary &&
+          (this.op.self(s, reviewer) ||
+            (this.finance.manager(s) && !!delegation)) &&
+          !(read
+            ? read.decisions.has(target)
+            : await s.tx.companyFinancialApprovalEvent.findFirst({
+                where: {
+                  approvalId: target,
+                  action: 'APPROVE',
+                  createdByActorId: s.root.actorId,
+                },
+              }));
+        can.reject = can.approve;
+        can.escalate =
+          !a.escalated &&
+          !!st.alternateAccessId &&
+          (mine || this.finance.manager(s));
+        can.restart = mine;
+      } catch (e) {
+        if (
+          !(e instanceof NotFoundException) &&
+          !(e instanceof ForbiddenException) &&
+          !(e instanceof ConflictException)
+        )
+          throw e;
+      }
+    return c.CompanyApprovalActionStateSchema.parse({
+      id: a.id,
+      revision: a.revision,
+      state: a.state,
+      currentStepId,
+      policyVersionId: a.policyVersionId,
+      can,
     });
   }
+  unifiedReferences(
+    actor: RequestActor,
+    id: string,
+    scopeId: string,
+    after?: string,
+  ) {
+    return this.finance.read(actor, id, scopeId, async (s) => {
+      const rows = await s.tx.companyFinancialApproval.findMany({
+        where: {
+          ...this.op.where(s),
+          state: 'ACTIVE',
+          ...(after ? { id: { gt: after } } : {}),
+          ...(this.finance.manager(s)
+            ? {}
+            : {
+                OR: [
+                  {
+                    requesterAccessId: s.me.accessId,
+                    requesterGeneration: s.me.generation,
+                  },
+                  {
+                    beneficiaryAccessId: s.me.accessId,
+                    beneficiaryGeneration: s.me.generation,
+                  },
+                ],
+              }),
+        },
+        orderBy: { id: 'asc' },
+        take: 2001,
+      });
+      if (rows.length > 2000)
+        throw new BadRequestException({ code: 'AGGREGATION_QUERY_TOO_BROAD' });
+      if (!rows.length) return [];
+      const read = await financialReferenceData(
+        s,
+        this.op,
+        (member) => this.reimbursements.managerMember(s, member),
+        rows,
+      );
+      const out = [];
+      for (const row of rows) {
+        const state = await this.actions(s, row, read);
+        out.push({
+          id: row.id,
+          state: row.state,
+          revision: row.revision,
+          createdAt: row.createdAt.toISOString(),
+          actionRequired: state.can.approve || state.can.reject,
+        });
+      }
+      return out;
+    });
+  }
+
   budgetSubmit(
     actor: RequestActor,
     id: string,
@@ -789,12 +863,12 @@ export class CompanyFinancialApprovalsService implements OnModuleInit {
       reimbursementId: string | null;
       budgetChangeRequestId?: string | null;
     },
+    read?: FinancialReferenceData,
   ) {
     if (target.budgetChangeRequestId) {
-      const { r } = await this.budgetRequests.requestRow(
-        s,
-        target.budgetChangeRequestId,
-      );
+      const { r } = read
+        ? { r: read.get(read.requests, target.budgetChangeRequestId) }
+        : await this.budgetRequests.requestRow(s, target.budgetChangeRequestId);
       return hash([
         r.id,
         r.budgetId,
@@ -805,19 +879,29 @@ export class CompanyFinancialApprovalsService implements OnModuleInit {
       ]);
     }
     if (target.expenseVersionId) {
-      const v = await s.tx.companyExpenseVersion.findFirstOrThrow({
-        where: { ...this.op.where(s), id: target.expenseVersionId },
-      });
-      const receipts = await s.tx.companyExpenseReceipt.findMany({
-        where: { versionId: v.id, pinnedRevision: { not: null } },
-        orderBy: { id: 'asc' },
-        select: { fileId: true, pinnedRevision: true, pinnedHash: true },
-      });
-      const allocations = await s.tx.companyExpenseAllocation.findMany({
-        where: { versionId: v.id },
-        orderBy: { id: 'asc' },
-        select: { budgetId: true, commitmentId: true, amount: true },
-      });
+      const v = read
+        ? read.get(read.versions, target.expenseVersionId)
+        : await s.tx.companyExpenseVersion.findFirstOrThrow({
+            where: { ...this.op.where(s), id: target.expenseVersionId },
+          });
+      const receipts = read
+        ? read.receipts
+            .filter((r) => r.versionId === v.id)
+            .map(({ versionId: _versionId, ...r }) => r)
+        : await s.tx.companyExpenseReceipt.findMany({
+            where: { versionId: v.id, pinnedRevision: { not: null } },
+            orderBy: { id: 'asc' },
+            select: { fileId: true, pinnedRevision: true, pinnedHash: true },
+          });
+      const allocations = read
+        ? read.allocations
+            .filter((r) => r.versionId === v.id)
+            .map(({ versionId: _versionId, ...r }) => r)
+        : await s.tx.companyExpenseAllocation.findMany({
+            where: { versionId: v.id },
+            orderBy: { id: 'asc' },
+            select: { budgetId: true, commitmentId: true, amount: true },
+          });
       return hash([
         v.id,
         v.expenseId,
@@ -839,7 +923,9 @@ export class CompanyFinancialApprovalsService implements OnModuleInit {
         allocations,
       ]);
     }
-    const r = await this.reimbursements.row(s, target.reimbursementId!);
+    const r = read
+      ? read.get(read.claims, target.reimbursementId!)
+      : await this.reimbursements.row(s, target.reimbursementId!);
     return hash([
       r.id,
       r.bucketId,
@@ -1039,54 +1125,79 @@ export class CompanyFinancialApprovalsService implements OnModuleInit {
       },
     );
   }
-  async source(s: StaffContext, a: CompanyFinancialApproval) {
-    if ((await this.fingerprint(s, a)) !== a.fingerprint)
+  async source(
+    s: StaffContext,
+    a: CompanyFinancialApproval,
+    read?: FinancialReferenceData,
+  ) {
+    if ((await this.fingerprint(s, a, read)) !== a.fingerprint)
       throw new ConflictException({ code: 'FINANCIAL_SOURCE_CHANGED' });
     if (a.budgetChangeRequestId) {
-      const { r } = await this.budgetRequests.requestRow(
-        s,
-        a.budgetChangeRequestId,
-      );
+      if (read)
+        read.get(
+          read.budgets,
+          read.get(read.requests, a.budgetChangeRequestId).budgetId,
+        );
+      const { r } = read
+        ? { r: read.get(read.requests, a.budgetChangeRequestId) }
+        : await this.budgetRequests.requestRow(s, a.budgetChangeRequestId);
       if (r.state !== 'PENDING' || r.revision !== a.sourceRevision)
         throw new ConflictException({ code: 'FINANCIAL_SOURCE_CHANGED' });
-      await this.op.member(s, ref(r.requesterAccessId, r.requesterGeneration));
+      await (read
+        ? read.member(ref(r.requesterAccessId, r.requesterGeneration))
+        : this.op.member(s, ref(r.requesterAccessId, r.requesterGeneration)));
       return { expense: null, reimbursement: null, budget: r };
     }
     if (a.expenseVersionId) {
-      const v = await s.tx.companyExpenseVersion.findFirstOrThrow({
-          where: { ...this.op.where(s), id: a.expenseVersionId },
-        }),
-        e = await this.finance.expenseRow(s, v.expenseId),
-        latest = await this.finance.version(s, e.id);
+      const v = read
+          ? read.get(read.versions, a.expenseVersionId)
+          : await s.tx.companyExpenseVersion.findFirstOrThrow({
+              where: { ...this.op.where(s), id: a.expenseVersionId },
+            }),
+        e = read
+          ? read.get(read.expenses, v.expenseId)
+          : await this.finance.expenseRow(s, v.expenseId),
+        latest = read
+          ? read.get(read.latestByExpense, e.id)
+          : await this.finance.version(s, e.id);
       if (
         v.state !== 'SUBMITTED' ||
         latest.id !== v.id ||
         e.revision !== a.sourceRevision
       )
         throw new ConflictException({ code: 'FINANCIAL_SOURCE_CHANGED' });
-      const r = await this.op.member(
-        s,
-        ref(v.requesterAccessId, v.requesterGeneration),
-      );
+      const r = await (read
+        ? read.member(ref(v.requesterAccessId, v.requesterGeneration))
+        : this.op.member(s, ref(v.requesterAccessId, v.requesterGeneration)));
       if (
         !['OWNER', 'ORG_ADMIN', 'DEPT_MANAGER', 'TEAM_LEAD', 'MEMBER'].includes(
           r.role ?? '',
         ) &&
-        !(await this.op.access.staffReviewer(s, r))
+        !(await (read ? read.reviewer(r) : this.op.access.staffReviewer(s, r)))
       )
         throw new ForbiddenException();
       if (v.payerAccessId)
-        await this.op.member(s, ref(v.payerAccessId, v.payerGeneration!));
+        await (read
+          ? read.member(ref(v.payerAccessId, v.payerGeneration!))
+          : this.op.member(s, ref(v.payerAccessId, v.payerGeneration!)));
       return { expense: v, reimbursement: null, budget: null };
     }
-    const r = await this.reimbursements.row(s, a.reimbursementId!);
+    const r = read
+      ? read.get(read.claims, a.reimbursementId!)
+      : await this.reimbursements.row(s, a.reimbursementId!);
     if (r.state !== 'SUBMITTED' || r.revision !== a.sourceRevision)
       throw new ConflictException({ code: 'FINANCIAL_SOURCE_CHANGED' });
-    await this.reimbursements.current(s, r);
+    await this.reimbursements.current(s, r, read);
     return { expense: null, reimbursement: r, budget: null };
   }
-  async assigned(s: StaffContext, a: CompanyFinancialApproval) {
-    const steps = await this.steps(s, a.workflowVersionId),
+  async assigned(
+    s: StaffContext,
+    a: CompanyFinancialApproval,
+    read?: FinancialReferenceData,
+  ) {
+    const steps = read
+        ? read.steps.filter((r) => r.versionId === a.workflowVersionId)
+        : await this.steps(s, a.workflowVersionId),
       st = steps[a.stepIndex];
     if (!st) throw new ConflictException();
     const reviewer =
@@ -1098,7 +1209,9 @@ export class CompanyFinancialApprovalsService implements OnModuleInit {
       reviewer.accessId === a.beneficiaryAccessId
     )
       throw new ForbiddenException();
-    await this.reimbursements.managerMember(s, reviewer);
+    await (read
+      ? read.manager(reviewer)
+      : this.reimbursements.managerMember(s, reviewer));
     return { steps, st, reviewer };
   }
   async priorDecisions(s: StaffContext, a: CompanyFinancialApproval) {

@@ -23,7 +23,7 @@ export abstract class SharedWorkNotifications {
     tx: Prisma.TransactionClient,
     a: SharedAuthority,
     spaces: string[],
-    assignments: string[],
+    assignments: string[] | null,
     after: string | undefined,
     limit: number,
   ): Promise<z.infer<typeof c.SharedAssignmentNotificationSchema>[]>;

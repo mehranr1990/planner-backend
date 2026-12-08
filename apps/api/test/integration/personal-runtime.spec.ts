@@ -61,7 +61,12 @@ describe('Personal runtime and contract completion B01/B03-B07', () => {
     };
   }
   beforeAll(async () => {
-    app = await testApplication({ databaseUrl });
+    app = await testApplication({
+      databaseUrl,
+      environment: {
+        PERSONAL_ERASURE_POLICY_VERSION: 'test-personal-final-v1',
+      },
+    });
     db = app.get(DatabaseService);
     a = await identity();
     b = await identity();
@@ -642,5 +647,344 @@ describe('Personal runtime and contract completion B01/B03-B07', () => {
       (await call(a, 'get', '/capture/' + dump.id).expect(200)).body
         .targetBrainDumpPageId,
     ).toBe(dump.targetBrainDumpPageId);
+  });
+  it('C01: exposes only the approved Personal policy with owner isolation, revisions and no destructive resource policy', async () => {
+    const catalog = await call(a, 'get', '/retention-policies')
+      .query({ context: 'PERSONAL' })
+      .expect(200);
+    expect(catalog.body.items).toHaveLength(1);
+    expect(catalog.body.items[0]).toMatchObject({
+      version: 'test-personal-final-v1',
+      automaticResourceDeletion: false,
+      accountDeletionGraceDays: 7,
+      backupExpiryMaximumDays: 30,
+    });
+    const current = await call(
+      a,
+      'get',
+      '/spaces/' + a.spaceId + '/retention',
+    ).expect(200);
+    expect(current.body.kind).toBe('PERSONAL');
+    expect(current.body.canChange).toBe(false);
+    await call(b, 'get', '/spaces/' + a.spaceId + '/retention').expect(404);
+    await request(app.getHttpServer())
+      .put('/api/v1/spaces/' + a.spaceId + '/retention')
+      .set('Cookie', a.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + current.body.revision + '"')
+      .send({ policyVersion: 'test-personal-final-v1' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .put('/api/v1/spaces/' + a.spaceId + '/retention')
+      .set('Cookie', a.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + current.body.revision + '"')
+      .send({ policyVersion: 'unapproved-policy' })
+      .expect(409);
+    expect(
+      await db.client.securityAuditEvent.count({
+        where: { actorUserId: a.id, action: 'PERSONAL_RETENTION_CONFIRM' },
+      }),
+    ).toBe(1);
+  });
+  it('C03: label archive preserves assignments, rejects new assignment, restores, clears color and fences revisions', async () => {
+    const task = (
+      await call(a, 'post', '/tasks')
+        .send({ title: 'Label archive fixture' })
+        .expect(201)
+    ).body;
+    const label = (
+      await call(a, 'post', '/labels')
+        .send({ name: 'Label fixture', color: '#12aBef' })
+        .expect(201)
+    ).body;
+    const bound = await request(app.getHttpServer())
+      .put('/api/v1/tasks/' + task.id + '/labels/' + label.id)
+      .set('Cookie', a.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + task.revision + '"')
+      .send({})
+      .expect(200);
+    const archived = (
+      await call(a, 'patch', '/labels/' + label.id, label.revision)
+        .send({ archived: true })
+        .expect(200)
+    ).body;
+    expect(archived.archivedAt).not.toBeNull();
+    expect(
+      (
+        await call(a, 'get', '/tasks/' + task.id + '/labels').expect(200)
+      ).body.items.map((r: { id: string }) => r.id),
+    ).toContain(label.id);
+    expect(
+      (
+        await call(a, 'get', '/labels').query({ archived: 'false' }).expect(200)
+      ).body.items.map((r: { id: string }) => r.id),
+    ).not.toContain(label.id);
+    await request(app.getHttpServer())
+      .put('/api/v1/tasks/' + task.id + '/labels/' + label.id)
+      .set('Cookie', a.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + bound.body.revision + '"')
+      .send({})
+      .expect(200);
+    const newTask = (
+      await call(a, 'post', '/tasks')
+        .send({ title: 'No archived assignment' })
+        .expect(201)
+    ).body;
+    await request(app.getHttpServer())
+      .put('/api/v1/tasks/' + newTask.id + '/labels/' + label.id)
+      .set('Cookie', a.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + newTask.revision + '"')
+      .send({})
+      .expect(409);
+    await call(b, 'get', '/labels/' + label.id).expect(404);
+    await call(a, 'patch', '/labels/' + label.id, label.revision)
+      .send({ archived: false })
+      .expect(409);
+    const restored = (
+      await call(a, 'patch', '/labels/' + label.id, archived.revision)
+        .send({ archived: false, color: null })
+        .expect(200)
+    ).body;
+    expect(restored).toMatchObject({ archivedAt: null, color: null });
+    await call(a, 'post', '/labels')
+      .send({ name: 'Invalid color', color: 'red' })
+      .expect(400);
+  });
+  it('C09: Personal projection pages bind filters and actor, retain canonical identity and exclude other owner rows', async () => {
+    const first = (
+      await call(a, 'post', '/tasks')
+        .send({ title: 'Unified fixture A' })
+        .expect(201)
+    ).body;
+    await call(a, 'post', '/tasks')
+      .send({ title: 'Unified continuation fixture' })
+      .expect(201);
+    const foreign = (
+      await call(b, 'post', '/tasks')
+        .send({ title: 'Unified fixture B' })
+        .expect(201)
+    ).body;
+    const page = (
+      await call(a, 'get', '/me/work/aggregate')
+        .query({ resourceKind: 'TASK', sourceKind: 'PERSONAL', limit: 1 })
+        .expect(200)
+    ).body;
+    c.UnifiedPersonalPageSchema.parse(page);
+    expect(page.items[0].source.contextId).toBe(a.spaceId);
+    expect(page.items[0].navigation.path).toBe(
+      '/api/v1/tasks/' + page.items[0].id,
+    );
+    expect(page.items.some((i: { id: string }) => i.id === foreign.id)).toBe(
+      false,
+    );
+    expect(page.nextCursor).not.toBeNull();
+    await call(a, 'get', '/me/work/aggregate')
+      .query({
+        resourceKind: 'TASK',
+        sourceKind: 'PERSONAL',
+        workspaceId: a.spaceId,
+        limit: 1,
+        cursor: page.nextCursor,
+      })
+      .expect(400);
+    expect(
+      (
+        await call(a, 'get', '/me/work/aggregate')
+          .query({
+            resourceKind: 'TASK',
+            sourceKind: 'PERSONAL',
+            workspaceId: b.spaceId,
+          })
+          .expect(200)
+      ).body.items,
+    ).toEqual([]);
+    await call(b, 'get', '/me/work/aggregate')
+      .query({
+        resourceKind: 'TASK',
+        sourceKind: 'PERSONAL',
+        limit: 1,
+        cursor: page.nextCursor,
+      })
+      .expect(400);
+    await call(a, 'get', '/me/work/aggregate')
+      .query({
+        resourceKind: 'GOAL',
+        sourceKind: 'PERSONAL',
+        limit: 1,
+        cursor: page.nextCursor,
+      })
+      .expect(400);
+    const all = (
+      await call(a, 'get', '/me/work/aggregate')
+        .query({ resourceKind: 'TASK', sourceKind: 'PERSONAL', limit: 100 })
+        .expect(200)
+    ).body;
+    expect(all.items.some((i: { id: string }) => i.id === first.id)).toBe(true);
+  });
+
+  it('C09: Calendar occurrence paging and workload preserve timezone, overlap and unknown estimates', async () => {
+    const from = '2032-01-05',
+      to = '2032-01-08';
+    const event = (
+      await call(a, 'post', '/calendar/events')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          title: 'Canonical recurring event',
+          schedule: {
+            kind: 'TIMED',
+            timezone: 'UTC',
+            localStart: from + 'T12:00',
+            localEnd: from + 'T13:00',
+          },
+          recurrence: {
+            version: 1,
+            startDate: from,
+            endDate: '2032-01-07',
+            localTime: '12:00',
+            timezone: 'UTC',
+            rule: { kind: 'DAILY', interval: 1 },
+            exclusionDates: [],
+          },
+        })
+        .expect(201)
+    ).body;
+    await call(b, 'post', '/calendar/events')
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        title: 'Foreign event',
+        schedule: {
+          kind: 'ALL_DAY',
+          timezone: 'UTC',
+          startDate: from,
+          endDate: to,
+        },
+      })
+      .expect(201);
+    const identities: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const result = (
+        await call(a, 'get', '/me/calendar/aggregate')
+          .query({
+            from,
+            to,
+            timezone: 'UTC',
+            sourceKind: 'PERSONAL',
+            kind: 'EVENT',
+            limit: 1,
+            ...(cursor ? { cursor } : {}),
+          })
+          .expect(200)
+      ).body;
+      c.UnifiedCalendarPageSchema.parse(result);
+      identities.push(
+        ...result.items.map((i: c.UnifiedCalendarItem) => {
+          expect(i.resourceId).toBe(event.id);
+          expect(i.identity).toBe('calendar:' + i.occurrence!.identity);
+          return i.identity;
+        }),
+      );
+      cursor = result.nextCursor ?? undefined;
+    } while (cursor);
+    expect(new Set(identities).size).toBe(3);
+    for (const [start, end] of [
+      ['09:00', '10:00'],
+      ['09:30', '11:00'],
+    ])
+      await call(a, 'post', '/calendar/time-blocks')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          title: 'Capacity fixture',
+          schedule: {
+            kind: 'TIMED',
+            timezone: 'UTC',
+            localStart: from + 'T' + start,
+            localEnd: from + 'T' + end,
+          },
+        })
+        .expect(201);
+    const estimated = (
+      await call(a, 'post', '/tasks')
+        .send({
+          title: 'Estimated scheduled',
+          plannedStartAt: from + 'T09:00:00.000Z',
+        })
+        .expect(201)
+    ).body;
+    await call(
+      a,
+      'patch',
+      '/tasks/' + estimated.id + '/productivity',
+      estimated.revision,
+    )
+      .send({ estimatedMinutes: 30 })
+      .expect(200);
+    await call(a, 'post', '/tasks')
+      .send({ title: 'Unestimated deadline', dueAt: from + 'T10:00:00.000Z' })
+      .expect(201);
+    const load = (
+      await call(a, 'get', '/me/work/workload')
+        .query({ from, to, timezone: 'UTC', sourceKind: 'PERSONAL' })
+        .expect(200)
+    ).body;
+    expect(load).toMatchObject({
+      eligibleTaskCount: 2,
+      scheduledTaskCount: 1,
+      unscheduledTaskCount: 1,
+      estimatedTaskCount: 1,
+      unestimatedTaskCount: 1,
+      estimatedMinutes: 30,
+      reservedMinutes: 120,
+    });
+  });
+  it('C09: a hundred identical titles page deterministically by canonical ID with no owner leakage', async () => {
+    const ids = Array.from({ length: 101 }, () => randomUUID()).sort();
+    await db.client.task.createMany({
+      data: ids.map((id) => ({
+        id,
+        spaceId: a.spaceId,
+        createdByUserId: a.id,
+        title: 'Same display title',
+        scheduledDate: new Date('2033-06-01T00:00:00Z'),
+      })),
+    });
+    const found: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const r = (
+        await call(a, 'get', '/me/work/aggregate')
+          .query({
+            resourceKind: 'TASK',
+            sourceKind: 'PERSONAL',
+            from: '2033-06-01',
+            to: '2033-06-02',
+            timezone: 'UTC',
+            limit: 25,
+            ...(cursor ? { cursor } : {}),
+          })
+          .expect(200)
+      ).body;
+      found.push(...r.items.map((i: { id: string }) => i.id));
+      cursor = r.nextCursor ?? undefined;
+    } while (cursor);
+    expect(found).toEqual(ids);
+    expect(new Set(found).size).toBe(101);
+    expect(
+      (
+        await call(b, 'get', '/me/work/aggregate')
+          .query({
+            resourceKind: 'TASK',
+            sourceKind: 'PERSONAL',
+            from: '2033-06-01',
+            to: '2033-06-02',
+            timezone: 'UTC',
+          })
+          .expect(200)
+      ).body.items,
+    ).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ Generated from current OpenAPI, route registries and the server role policy.
 Regenerate: `node tooling/scripts/admin-integration-reference.ts --write` after the contracts build.
 Check: replace `--write` with `--check`. This is a backend handoff artifact, not frontend source.
 
-212 distinct Admin operations; shared operations appear under each applicable module.
+218 distinct Admin operations; shared operations appear under each applicable module.
 Request, query, response, enum and error schemas are in [OpenAPI](openapi.json).
 Roles below express capability eligibility. Recent MFA, current target authority, extra sensitive/export rights, approval separation and transaction rechecks still apply.
 
@@ -201,6 +201,9 @@ Auth rows use the allowlisted authentication state machine; an empty capability 
 | GET /api/v1/admin/engagement/policies               | platformAdminP4_get_engagement_policies              | admin.engagement.configure | SUPER_ADMIN          |
 | PATCH /api/v1/admin/engagement/policies/{id}        | platformAdminP4_patch_engagement_policies__id        | admin.engagement.configure | SUPER_ADMIN          |
 | POST /api/v1/admin/engagement/policies/{id}/preview | platformAdminP4_post_engagement_policies__id_preview | admin.engagement.configure | SUPER_ADMIN          |
+| GET /api/v1/admin/support/categories                | platformAdminP4_get_support_categories               | admin.support.read         | SUPER_ADMIN, SUPPORT |
+| POST /api/v1/admin/support/categories               | platformAdminP4_post_support_categories              | admin.support.configure    | SUPER_ADMIN          |
+| PATCH /api/v1/admin/support/categories/{id}         | platformAdminP4_patch_support_categories__id         | admin.support.configure    | SUPER_ADMIN          |
 | GET /api/v1/admin/support/notices                   | platformAdminP4_get_support_notices                  | admin.support.read         | SUPER_ADMIN, SUPPORT |
 | POST /api/v1/admin/support/notices/{id}/read        | platformAdminP4_post_support_notices__id_read        | admin.support.read         | SUPER_ADMIN, SUPPORT |
 | GET /api/v1/admin/support/queues                    | platformAdminP4_get_support_queues                   | admin.support.read         | SUPER_ADMIN, SUPPORT |
@@ -229,6 +232,9 @@ Auth rows use the allowlisted authentication state machine; an empty capability 
 | POST /api/v1/admin/moderation/cases/{id}/state      | platformAdminP4_post_moderation_cases__id_state      | admin.moderation.manage       | SUPER_ADMIN, SECURITY_REVIEWER |
 | GET /api/v1/admin/moderation/escalations            | platformAdminP4_get_moderation_escalations           | admin.security.read           | SUPER_ADMIN, SECURITY_REVIEWER |
 | POST /api/v1/admin/moderation/escalations/{id}/read | platformAdminP4_post_moderation_escalations__id_read | admin.security.read           | SUPER_ADMIN, SECURITY_REVIEWER |
+| GET /api/v1/admin/moderation/reasons                | platformAdminP4_get_moderation_reasons               | admin.moderation.read         | SUPER_ADMIN, SECURITY_REVIEWER |
+| POST /api/v1/admin/moderation/reasons               | platformAdminP4_post_moderation_reasons              | admin.moderation.manage       | SUPER_ADMIN, SECURITY_REVIEWER |
+| PATCH /api/v1/admin/moderation/reasons/{id}         | platformAdminP4_patch_moderation_reasons__id         | admin.moderation.manage       | SUPER_ADMIN, SECURITY_REVIEWER |
 | POST /api/v1/admin/moderation/reports               | platformAdminP4_post_moderation_reports              | admin.moderation.report       | SUPER_ADMIN, SECURITY_REVIEWER |
 
 ## 16 Plans

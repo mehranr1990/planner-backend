@@ -1,0 +1,458 @@
+{
+  "get /api/v1/admin/workspaces/retention-policies response 200": {
+    "previous": [
+      "345d768cd84e1db88595f687cc4dac18601af7c3a344c35dca18f4ca310d75fa"
+    ],
+    "approved": "a80fc50d31fda2cca03a97f4e49909c25f8f46723c4b78f8faf407c2336307fd"
+  },
+  "get /api/v1/labels parameters": {
+    "previous": [
+      "f7747e918171ad59fb1ef29d15d1ee838b9d8739f138fc95c5a4824d994be22f"
+    ],
+    "approved": "f8cbf6550433136257100083db5378c1a3c3b1401f1a09033ef420835cf2a47c"
+  },
+  "get /api/v1/labels response 200": {
+    "previous": [
+      "9b95f9447e2c3122622273b5ab32e83647531354e4ebe336f8056a25743f7cba"
+    ],
+    "approved": "03804dabce1958b787cacb62b1d5f65214e3360adab5ae4c39fe14da32b17e4a"
+  },
+  "post /api/v1/labels request": {
+    "previous": [
+      "3bf60039d9045ac825c42a4546173c6eba931e3a9e9b5d418f5b515429bf08de"
+    ],
+    "approved": "a36dba52e25203835e6bae677ceda5f661b56d5d70543fb4cea7e092f4097c50"
+  },
+  "post /api/v1/labels response 201": {
+    "previous": [
+      "b0659a970cd15adce4ea750f029a85654f2161eb1a373298f4d5f4dd4fae663b"
+    ],
+    "approved": "fb0e5069ac506399c7f46d3c2c29181e060ee686938fd3fc9331297ca40af519"
+  },
+  "get /api/v1/labels/{id} response 200": {
+    "previous": [
+      "b0659a970cd15adce4ea750f029a85654f2161eb1a373298f4d5f4dd4fae663b"
+    ],
+    "approved": "fb0e5069ac506399c7f46d3c2c29181e060ee686938fd3fc9331297ca40af519"
+  },
+  "patch /api/v1/labels/{id} request": {
+    "previous": [
+      "3bf60039d9045ac825c42a4546173c6eba931e3a9e9b5d418f5b515429bf08de"
+    ],
+    "approved": "301a8d33d5c8cdd55cee48aee0d28a7e88f6dce773e051b70cd21f7ed87a22d2"
+  },
+  "patch /api/v1/labels/{id} response 200": {
+    "previous": [
+      "b0659a970cd15adce4ea750f029a85654f2161eb1a373298f4d5f4dd4fae663b"
+    ],
+    "approved": "fb0e5069ac506399c7f46d3c2c29181e060ee686938fd3fc9331297ca40af519"
+  },
+  "get /api/v1/tasks/{id}/labels response 200": {
+    "previous": [
+      "9b95f9447e2c3122622273b5ab32e83647531354e4ebe336f8056a25743f7cba"
+    ],
+    "approved": "03804dabce1958b787cacb62b1d5f65214e3360adab5ae4c39fe14da32b17e4a"
+  },
+  "get /api/v1/sync/pull response 200": {
+    "previous": [
+      "08f55a478fe34e588c1570194a501c8408c6d36529c725ab99fdcac49d0a8460"
+    ],
+    "approved": "99893af5dc4ef1a203904c49f7f022f9aa1aef2c4abaf42e3a27510a71813fc4"
+  },
+  "post /api/v1/sync/push response 201": {
+    "previous": [
+      "a63093186dcd920203228af9bc900cf781684c746e1b88656af6ff093f3f7ad4"
+    ],
+    "approved": "1aaa5931e637a20bd6e47edf50c543ee315a62f0191aa83947a0dc371907cbd4"
+  },
+  "get /api/v1/projects/{id}/tasks response 200": {
+    "previous": [
+      "4beb2aa34727f06ea38c6cb4b9287961dc3aeb7eda7d1da7f926a6c1241ad5b2"
+    ],
+    "approved": "588471e7c156b9a36982f792264974077f1239c91645179f248e98dded0cbdad"
+  },
+  "post /api/v1/projects/{id}/tasks request": {
+    "previous": [
+      "d6ef834dd3621d64e204ba24e1bd84ae54974b96269c6c3cd36c372b01288a9b"
+    ],
+    "approved": "69be9fa5512fb1bcc3add76da254d9ea395640a84f1367c38ecb241385e7da88"
+  },
+  "post /api/v1/projects/{id}/tasks response 201": {
+    "previous": [
+      "9df36d0bc221a38e893cf034986a4301cca3a1e524ba7662abf7c255d281bcfb"
+    ],
+    "approved": "352567bd9e86673a3364fb1f33e6b32ce7cc435f7a21a588703b772157626f4b"
+  },
+  "get /api/v1/projects/{id}/tasks/{taskId} response 200": {
+    "previous": [
+      "9df36d0bc221a38e893cf034986a4301cca3a1e524ba7662abf7c255d281bcfb"
+    ],
+    "approved": "352567bd9e86673a3364fb1f33e6b32ce7cc435f7a21a588703b772157626f4b"
+  },
+  "patch /api/v1/projects/{id}/tasks/{taskId} response 200": {
+    "previous": [
+      "9df36d0bc221a38e893cf034986a4301cca3a1e524ba7662abf7c255d281bcfb"
+    ],
+    "approved": "352567bd9e86673a3364fb1f33e6b32ce7cc435f7a21a588703b772157626f4b"
+  },
+  "get /api/v1/teams/{id}/tasks response 200": {
+    "previous": [
+      "4beb2aa34727f06ea38c6cb4b9287961dc3aeb7eda7d1da7f926a6c1241ad5b2"
+    ],
+    "approved": "588471e7c156b9a36982f792264974077f1239c91645179f248e98dded0cbdad"
+  },
+  "post /api/v1/teams/{id}/tasks request": {
+    "previous": [
+      "f44b1a4ec79e4c992d854638302f2f16be49ec1ea0c03c4e76c43cedd508cf62"
+    ],
+    "approved": "4d3a0407e1369c52a31e64376ef8e4439f13f73dd3e8faa0b0574b416c1fe163"
+  },
+  "post /api/v1/teams/{id}/tasks response 201": {
+    "previous": [
+      "9df36d0bc221a38e893cf034986a4301cca3a1e524ba7662abf7c255d281bcfb"
+    ],
+    "approved": "352567bd9e86673a3364fb1f33e6b32ce7cc435f7a21a588703b772157626f4b"
+  },
+  "get /api/v1/teams/{id}/tasks/{sourceId} response 200": {
+    "previous": [
+      "9df36d0bc221a38e893cf034986a4301cca3a1e524ba7662abf7c255d281bcfb"
+    ],
+    "approved": "352567bd9e86673a3364fb1f33e6b32ce7cc435f7a21a588703b772157626f4b"
+  },
+  "patch /api/v1/teams/{id}/tasks/{sourceId} response 200": {
+    "previous": [
+      "9df36d0bc221a38e893cf034986a4301cca3a1e524ba7662abf7c255d281bcfb"
+    ],
+    "approved": "352567bd9e86673a3364fb1f33e6b32ce7cc435f7a21a588703b772157626f4b"
+  },
+  "get /api/v1/teams/{id}/work-items response 200": {
+    "previous": [
+      "cb180d72234cef7c6fb639cfa7a047541e066500829c7052852edc04a830cd88"
+    ],
+    "approved": "f6f2be899d543b520d596d4acce3859200fd1b29836a884d8c334e64f99abb5b"
+  },
+  "post /api/v1/teams/{id}/work-items response 201": {
+    "previous": [
+      "eda371c78993709ef795f2b74f402f0500deda1509b4f0b9b9fe0ce4b1b2ab16"
+    ],
+    "approved": "28e36eaf0af19a841053d025ef5ab63fc1fa9016ffc5d13c9f5b393adfd4b9df"
+  },
+  "patch /api/v1/teams/{id}/work-items/{itemId} response 200": {
+    "previous": [
+      "eda371c78993709ef795f2b74f402f0500deda1509b4f0b9b9fe0ce4b1b2ab16"
+    ],
+    "approved": "28e36eaf0af19a841053d025ef5ab63fc1fa9016ffc5d13c9f5b393adfd4b9df"
+  },
+  "get /api/v1/teams/{id}/task-planning response 200": {
+    "previous": [
+      "23831a1258a8826dcf1b2b8bebfefdf01d76b2b994ac5041ee32c59b8fa83f9d"
+    ],
+    "approved": "51ef580ede3a4824005a38f29ed1f854daa224deb5810716c46a1448281148fc"
+  },
+  "put /api/v1/teams/{id}/tasks/{sourceId}/board-state response 200": {
+    "previous": [
+      "818aaea2be0a987635ba723bb7a294fe729445b36950751952ca1a7188fb85a8"
+    ],
+    "approved": "d4be9f337119156910011090977a6031759854c7924b85f627c5c364c03830c9"
+  },
+  "put /api/v1/teams/{id}/tasks/{sourceId}/estimate response 200": {
+    "previous": [
+      "818aaea2be0a987635ba723bb7a294fe729445b36950751952ca1a7188fb85a8"
+    ],
+    "approved": "d4be9f337119156910011090977a6031759854c7924b85f627c5c364c03830c9"
+  },
+  "get /api/v1/retention-policies parameters": {
+    "previous": [
+      "875196ac3de1f6dc350f94370b1f927fdcf15a3a7fb1fc3142342dce0f96c9a2"
+    ],
+    "approved": "ee74f0d5fc1ba859738fb5be7cba5a4ac7d340707d775f38e1509b405bab1897"
+  },
+  "get /api/v1/retention-policies response 200": {
+    "previous": [
+      "345d768cd84e1db88595f687cc4dac18601af7c3a344c35dca18f4ca310d75fa"
+    ],
+    "approved": "a80fc50d31fda2cca03a97f4e49909c25f8f46723c4b78f8faf407c2336307fd"
+  },
+  "get /api/v1/spaces/{spaceId}/retention response 200": {
+    "previous": [
+      "f8721085897b7995b9a671c740955a811d58760b50d799abd77f40719dbec5bc"
+    ],
+    "approved": "b60c9b041ae658fd369503323ed0db22dbe94e634a13a438668717175010a539"
+  },
+  "put /api/v1/spaces/{spaceId}/retention response 200": {
+    "previous": [
+      "f8721085897b7995b9a671c740955a811d58760b50d799abd77f40719dbec5bc"
+    ],
+    "approved": "b60c9b041ae658fd369503323ed0db22dbe94e634a13a438668717175010a539"
+  },
+  "get /api/v1/meetings response 200": {
+    "previous": [
+      "2fbbb1deb58f1d3a2a6cf4ab032a986c6ddf524ead9e758a97c8fc353dd7d98b"
+    ],
+    "approved": "395cadd4bee5fb4dab86d2ae2bb72e7a0a28371f1dcdac8223c2b534782f3863"
+  },
+  "post /api/v1/meetings response 201": {
+    "previous": [
+      "6232c071d8b4bd08e7f2d0da7e3e4a27f1d1cbdb07d59cfe5f867d3e9491621a"
+    ],
+    "approved": "b674a3a73ddd54289287f14b36c286f699864c93342e689e0c281bd576b10f51"
+  },
+  "get /api/v1/meetings/{id} response 200": {
+    "previous": [
+      "6232c071d8b4bd08e7f2d0da7e3e4a27f1d1cbdb07d59cfe5f867d3e9491621a"
+    ],
+    "approved": "b674a3a73ddd54289287f14b36c286f699864c93342e689e0c281bd576b10f51"
+  },
+  "patch /api/v1/meetings/{id} response 200": {
+    "previous": [
+      "6232c071d8b4bd08e7f2d0da7e3e4a27f1d1cbdb07d59cfe5f867d3e9491621a"
+    ],
+    "approved": "b674a3a73ddd54289287f14b36c286f699864c93342e689e0c281bd576b10f51"
+  },
+  "post /api/v1/teams/{id}/meetings/{meetingId}/extend response 201": {
+    "previous": [
+      "6232c071d8b4bd08e7f2d0da7e3e4a27f1d1cbdb07d59cfe5f867d3e9491621a"
+    ],
+    "approved": "b674a3a73ddd54289287f14b36c286f699864c93342e689e0c281bd576b10f51"
+  },
+  "get /api/v1/me/work/tasks response 200": {
+    "previous": [
+      "ad450a74bd247aaf8c07eb773b9bb479e5f62b224c1d8922f820d4f3335ab9bc"
+    ],
+    "approved": "a5b91c60a84ee477b8945f44dc344b07ef487ea6be212412f46e4f109c286564"
+  },
+  "get /api/v1/me/calendar/time-blocks/{blockId}/shared-task response 200": {
+    "previous": [
+      "592a521cc919152fa48742a1f83a9d10dee252f2e0009a2001e759f7a80ac9b5"
+    ],
+    "approved": "aafa6ce0124f22bd8c179aaa0ed9d96a7ffc05a2ff9b2181227c2d25a897b7ea"
+  },
+  "put /api/v1/me/calendar/time-blocks/{blockId}/shared-task response 200": {
+    "previous": [
+      "592a521cc919152fa48742a1f83a9d10dee252f2e0009a2001e759f7a80ac9b5"
+    ],
+    "approved": "aafa6ce0124f22bd8c179aaa0ed9d96a7ffc05a2ff9b2181227c2d25a897b7ea"
+  },
+  "delete /api/v1/me/calendar/time-blocks/{blockId}/shared-task response 200": {
+    "previous": [
+      "592a521cc919152fa48742a1f83a9d10dee252f2e0009a2001e759f7a80ac9b5"
+    ],
+    "approved": "aafa6ce0124f22bd8c179aaa0ed9d96a7ffc05a2ff9b2181227c2d25a897b7ea"
+  },
+  "post /api/v1/projects/{projectId}/tasks/{taskId}/workflow/transitions response 200": {
+    "previous": [
+      "36cac131c394092f7c43634f5f6dfe8ef7a6a47eb0a4d5a2e8dba4bd331751ef"
+    ],
+    "approved": "74a875c664064b9dc1e288b65a867b6f8514e63dae53e1fadf1f8a00af215717"
+  },
+  "post /api/v1/projects/{projectId}/tasks/{taskId}/workflow/approvals/{approvalId}/approve response 200": {
+    "previous": [
+      "36cac131c394092f7c43634f5f6dfe8ef7a6a47eb0a4d5a2e8dba4bd331751ef"
+    ],
+    "approved": "74a875c664064b9dc1e288b65a867b6f8514e63dae53e1fadf1f8a00af215717"
+  },
+  "post /api/v1/projects/{projectId}/tasks/{taskId}/workflow/approvals/{approvalId}/reject response 200": {
+    "previous": [
+      "36cac131c394092f7c43634f5f6dfe8ef7a6a47eb0a4d5a2e8dba4bd331751ef"
+    ],
+    "approved": "74a875c664064b9dc1e288b65a867b6f8514e63dae53e1fadf1f8a00af215717"
+  },
+  "post /api/v1/projects/{projectId}/task-search response 200": {
+    "previous": [
+      "f4beee0adb17473d4e069c8c712985d5d088cffef73fe288f7e3ac1cec9b4bb3"
+    ],
+    "approved": "063211efc50f65314d8e58dc327244d282c63115506a6bf0355a851f7e143c61"
+  },
+  "post /api/v1/projects/{projectId}/change-plans/bulk request": {
+    "previous": [
+      "37507df739bd7a9e4e127ce2b2e07c3567816469fa28e1c0f28398cee3022b5b"
+    ],
+    "approved": "ffb487bc36e397dc32f0a2717246e26f452763420860087a5806774a515d9f0e"
+  },
+  "post /api/v1/projects/{projectId}/exports response 200": {
+    "previous": [
+      "bbefcd438db5137d2033002b632b7e088c9f26366c512630f09d3b94cba1b78d"
+    ],
+    "approved": "8a65621b9c406e1b1ee6d2d62c78ff2cf1bc3f3639b0a33c237ebb6f9cb69870"
+  },
+  "get /api/v1/projects/{projectId}/views response 200": {
+    "previous": [
+      "355143b62d1a7f894f2a5e203adf7a17e6d0028cea40a70158a54c3cae9cebd2"
+    ],
+    "approved": "f9f94b2e0df216af1419f741d72ec31b8c2d629a7d15794c631dd2d832fd09ef"
+  },
+  "post /api/v1/support/tickets request": {
+    "previous": [
+      "4c46768bc1f7e7415641677e3d49cd9164b189dda2135c96ce4fbfd9f3d3353a"
+    ],
+    "approved": "e47f438b3445ae7094c14efad60313f769cb2a24756de195e74ee2ffd6f6d64f"
+  },
+  "post /api/v1/support/tickets response 200": {
+    "previous": [
+      "727207125453920375aa31f74d24a184556ed49af2f21f3e5331ada2ef0af407"
+    ],
+    "approved": "623f4d68dd44c2d88c41050252cbaf96012cbb4dff5f187066d34db8e32019a1"
+  },
+  "get /api/v1/support/tickets response 200": {
+    "previous": [
+      "37e24f4696f06779554fc8d819b0a5b9595016e2049b1499ad5f678d5d8b07b3"
+    ],
+    "approved": "4cc29e0bbca44a17545102746dd890e2b0c4426d74702a8a1f35fb8a3919f6e3"
+  },
+  "get /api/v1/support/tickets/{id} response 200": {
+    "previous": [
+      "cc439dcdd29f3dd22fe8f74083f9feb621cf0610421473f78a214bd9c2199c6d"
+    ],
+    "approved": "628a29aeb8df2f0b63a2d0474ee601e08b02d1fa8e7fbf8fee810ab94054c2d9"
+  },
+  "post /api/v1/support/tickets/{id}/replies response 200": {
+    "previous": [
+      "727207125453920375aa31f74d24a184556ed49af2f21f3e5331ada2ef0af407"
+    ],
+    "approved": "623f4d68dd44c2d88c41050252cbaf96012cbb4dff5f187066d34db8e32019a1"
+  },
+  "post /api/v1/support/tickets/{id}/reopen response 200": {
+    "previous": [
+      "727207125453920375aa31f74d24a184556ed49af2f21f3e5331ada2ef0af407"
+    ],
+    "approved": "623f4d68dd44c2d88c41050252cbaf96012cbb4dff5f187066d34db8e32019a1"
+  },
+  "post /api/v1/support/tickets/{id}/feedback response 200": {
+    "previous": [
+      "727207125453920375aa31f74d24a184556ed49af2f21f3e5331ada2ef0af407"
+    ],
+    "approved": "623f4d68dd44c2d88c41050252cbaf96012cbb4dff5f187066d34db8e32019a1"
+  },
+  "post /api/v1/support/tickets/{id}/evidence response 200": {
+    "previous": [
+      "e77edf38dc2ea1d07d344151f4835bb65720f0990a71ef32b89aef4ab92ff4c9"
+    ],
+    "approved": "f58dd39cf66346d9a65127460bb4ec2b121c74c26a364fb7af39b53e45928c93"
+  },
+  "post /api/v1/moderation/reports request": {
+    "previous": [
+      "5d53af7a92910fbf0cfb87c60cb3aeae3cd7ebfb82d3cd511914d4da2b465ed4"
+    ],
+    "approved": "36c2542259775fd84ff992eabbe659003565b0031ab481ca3a9360013ef6362b"
+  },
+  "post /api/v1/moderation/reports response 200": {
+    "previous": [
+      "2861234fdd442e7286da2cdeff7f2df5591ee712d1ab4847b1bb39f6b978acd1"
+    ],
+    "approved": "3c7e2a4b68e89e165f451eca4601548ec5a8a7121528e6843df4e483801b5efa"
+  },
+  "get /api/v1/moderation/reports response 200": {
+    "previous": [
+      "124c191ad2c86c7f94065757a25b845d8851dde7ec52354326d2271c63ef7a11"
+    ],
+    "approved": "31a91199ef33b5795c51333e36585213b71c3248ef016e79a673d79b1c3736d1"
+  },
+  "get /api/v1/moderation/reports/{id} response 200": {
+    "previous": [
+      "80e799e234668da8ec67d3f69095246ec706d9763a386494c7a64513e36f9ce9"
+    ],
+    "approved": "a83fad0852cac3698136bfc3db75b34eff852c7297864c37f474a5b0e12f361b"
+  },
+  "post /api/v1/moderation/reports/{id}/appeal response 200": {
+    "previous": [
+      "2861234fdd442e7286da2cdeff7f2df5591ee712d1ab4847b1bb39f6b978acd1"
+    ],
+    "approved": "3c7e2a4b68e89e165f451eca4601548ec5a8a7121528e6843df4e483801b5efa"
+  },
+  "post /api/v1/moderation/reports/{id}/evidence response 200": {
+    "previous": [
+      "e77edf38dc2ea1d07d344151f4835bb65720f0990a71ef32b89aef4ab92ff4c9"
+    ],
+    "approved": "f58dd39cf66346d9a65127460bb4ec2b121c74c26a364fb7af39b53e45928c93"
+  },
+  "get /api/v1/communications/inbox parameters": {
+    "previous": [
+      "a39c557ea1bc4d48a191eaaafb7fe70548b14fc676804625cebaf761872f60ed"
+    ],
+    "approved": "4d1dec0493db6b9f9537528e7a71c5bea8577e916e88e038415224868e5f2a91"
+  },
+  "get /api/v1/communications/inbox response 200": {
+    "previous": [
+      "dd11a080f0d34e235620655fc2d288eeab794e049c8950a69bad32cccbe058a9"
+    ],
+    "approved": "95100773b6ee655121656da5039123d22b2747d759690c51d1b422af5a653b51"
+  },
+  "get /api/v1/admin/support/tickets response 200": {
+    "previous": [
+      "f880d69c0b75dff4f9193c64cdde0c7951ebb0bafdb6ca0f2c3b9e8cc8e653fc"
+    ],
+    "approved": "9f34337a87ca21a0f8e8322c643862993b8db1133fab76d997d2a5c7ba768b44"
+  },
+  "get /api/v1/admin/support/tickets/{id} response 200": {
+    "previous": [
+      "4b50b4a24727e2dfd96bd5b5a406b9a66252e6da0753917d3103c4c0721e1e1f"
+    ],
+    "approved": "21426be60914228147d0842762a7b8f1eabd0d4a9d6e5367e7fe4647c280afe3"
+  },
+  "post /api/v1/admin/support/tickets/{id}/replies response 200": {
+    "previous": [
+      "1bdcb1ba10906f5ee4a1c30458dbbd39151a29ea1ef1c901c78b0f9445c5c782"
+    ],
+    "approved": "03b7329c4d7e3228704f88bd5096c0db22664bbcfebc33eee22d426456e03f09"
+  },
+  "post /api/v1/admin/support/tickets/{id}/assign response 200": {
+    "previous": [
+      "1bdcb1ba10906f5ee4a1c30458dbbd39151a29ea1ef1c901c78b0f9445c5c782"
+    ],
+    "approved": "03b7329c4d7e3228704f88bd5096c0db22664bbcfebc33eee22d426456e03f09"
+  },
+  "post /api/v1/admin/support/tickets/{id}/state response 200": {
+    "previous": [
+      "1bdcb1ba10906f5ee4a1c30458dbbd39151a29ea1ef1c901c78b0f9445c5c782"
+    ],
+    "approved": "03b7329c4d7e3228704f88bd5096c0db22664bbcfebc33eee22d426456e03f09"
+  },
+  "post /api/v1/admin/support/tickets/{id}/archive response 200": {
+    "previous": [
+      "1bdcb1ba10906f5ee4a1c30458dbbd39151a29ea1ef1c901c78b0f9445c5c782"
+    ],
+    "approved": "03b7329c4d7e3228704f88bd5096c0db22664bbcfebc33eee22d426456e03f09"
+  },
+  "get /api/v1/admin/moderation/cases response 200": {
+    "previous": [
+      "d99374a417929501e04a21764a9c6d800417966418b19f2ed8337bace4a45728"
+    ],
+    "approved": "84c0a59e8768b33fd99cd8aa0d4cd1774da2f12c4b7f51cb2e1b4325a3641bee"
+  },
+  "get /api/v1/admin/moderation/cases/{id} response 200": {
+    "previous": [
+      "591e496f52a864992a19852d3433d66bddfc6a9cc64ec8c819d2ab7c7850f8d8"
+    ],
+    "approved": "698a7eb67a2fe4203f84e9b23b71c0463aa5f77c51fc47126769a55980145bad"
+  },
+  "post /api/v1/admin/moderation/reports response 200": {
+    "previous": [
+      "e44d1c07d4d8added6e8d5b49241addfdd0a5fbf0efb88afca308921dfbe323b"
+    ],
+    "approved": "d01e8d74638b53713406bb8f0584b6686ff582c77854c21ef5d448a42d7bb4cd"
+  },
+  "post /api/v1/admin/moderation/cases/{id}/state response 200": {
+    "previous": [
+      "e44d1c07d4d8added6e8d5b49241addfdd0a5fbf0efb88afca308921dfbe323b"
+    ],
+    "approved": "d01e8d74638b53713406bb8f0584b6686ff582c77854c21ef5d448a42d7bb4cd"
+  },
+  "post /api/v1/admin/moderation/cases/{id}/penalty response 200": {
+    "previous": [
+      "e44d1c07d4d8added6e8d5b49241addfdd0a5fbf0efb88afca308921dfbe323b"
+    ],
+    "approved": "d01e8d74638b53713406bb8f0584b6686ff582c77854c21ef5d448a42d7bb4cd"
+  },
+  "get /api/v1/projects/{id}/tasks/{taskId}/subtasks response 200": {
+    "previous": [
+      "4beb2aa34727f06ea38c6cb4b9287961dc3aeb7eda7d1da7f926a6c1241ad5b2"
+    ],
+    "approved": "588471e7c156b9a36982f792264974077f1239c91645179f248e98dded0cbdad"
+  },
+  "get /api/v1/teams/{id}/visible-tasks response 200": {
+    "previous": [
+      "2546b919b25043c42eaf513f8e5adb41c8008745bfc6a5113f5c4e9c22d997a0"
+    ],
+    "approved": "69ad8b507238af78af2ecd745bbb69b08adbac25eb336d47bee5360ff94a922c"
+  }
+}

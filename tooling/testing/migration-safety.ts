@@ -1,4 +1,8 @@
 import {
+  personalFinalMigrationHashes,
+  assertReviewedPersonalFinalMigration,
+} from './reviewed-personal-final-migrations.ts';
+import {
   personalRuntimeMigrationName,
   assertReviewedPersonalRuntimeMigration,
 } from './reviewed-personal-runtime-migration.ts';
@@ -316,7 +320,9 @@ export function reviewMigrations(directory = 'prisma/migrations'): string[] {
       path.join(directory, name, 'migration.sql'),
       'utf8',
     );
-    if (name === personalRuntimeMigrationName)
+    if (Object.hasOwn(personalFinalMigrationHashes, name))
+      assertReviewedPersonalFinalMigration(name, sql);
+    else if (name === personalRuntimeMigrationName)
       assertReviewedPersonalRuntimeMigration(sql);
     else if (name === emailSubjectMigrationName)
       assertReviewedEmailSubjectMigration(sql);

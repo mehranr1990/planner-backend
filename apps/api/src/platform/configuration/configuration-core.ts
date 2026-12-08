@@ -79,8 +79,7 @@ export class ConfigurationCore {
                     String(value),
                   )
                 : c?.type === 'locale'
-                  ? typeof value === 'string' &&
-                    /^[a-z]{2}(?:-[A-Z]{2})?$/.test(value)
+                  ? value === 'en' || value === 'fa'
                   : c?.type === 'maintenance'
                     ? MaintenanceValueSchema.safeParse(value).success
                     : false;

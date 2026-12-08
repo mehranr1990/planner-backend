@@ -1,3 +1,5 @@
+import { PersonalAggregation } from '../../src/modules/personal-aggregation/personal-aggregation.service.js';
+import { UnifiedPersonalQuerySchema } from '@mehran/api-contracts';
 import { CompanyPaymentRunsService } from '../../src/modules/companies/application/company-payment-runs.service.js';
 import {
   CompanyFinancialApprovalsService,
@@ -419,6 +421,21 @@ describe('P4-04 exact Company finance and receipt privacy', () => {
       r.id,
       r.revision,
       { workflowVersionId: v.id },
+    );
+    const projected = await app.get(PersonalAggregation).read(
+      owner.actor,
+      UnifiedPersonalQuerySchema.parse({
+        resourceKind: 'APPROVAL',
+        resourceType: 'COMPANY_FINANCIAL_APPROVAL',
+        workspaceId: f.co.id,
+      }),
+    );
+    expect(projected.items.find((i) => i.id === a.id)?.actionRequired).toBe(
+      (await flows.actionState(owner.actor, f.co.id, f.co.id, a.id)).can
+        .approve,
+    );
+    expect(projected.items.find((i) => i.id === a.id)?.actionRequired).toBe(
+      true,
     );
     await flows.decision(owner.actor, f.co.id, f.co.id, a.id, a.revision, {
       decision: 'APPROVE',
