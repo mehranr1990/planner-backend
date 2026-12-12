@@ -14,12 +14,15 @@ import {
   Inject,
   NotFoundException,
   PayloadTooLargeException,
+  BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID, createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { EngagementCore } from './engagement-core.js';
 import {
   STORAGE_PORT,
+  StorageFailure,
   type StoragePort,
 } from '../../platform/storage/storage.port.js';
 import {
@@ -110,6 +113,12 @@ export class EngagementEvidence extends SupportInboundEvidence {
       return result;
     } catch (error) {
       await this.cleanup(result);
+      // Preserve the durable cleanup marker and the canonical file error contract.
+      if (error instanceof StorageFailure) {
+        if (error.code === 'INVALID') throw new BadRequestException();
+        if (error.code === 'LIMIT') throw new PayloadTooLargeException();
+        throw new ServiceUnavailableException();
+      }
       throw error;
     }
   }
@@ -171,11 +180,17 @@ export class EngagementEvidence extends SupportInboundEvidence {
     });
     if (!row) throw new NotFoundException();
     return {
-      stream: await this.storage.open(row.objectKey, {
-        size: row.size,
-        sha256: row.sha256,
-        verified: false,
-      }),
+      stream: await this.storage
+        .open(row.objectKey, {
+          size: row.size,
+          sha256: row.sha256,
+          verified: false,
+        })
+        .catch((error: unknown) => {
+          if (error instanceof StorageFailure)
+            throw new ServiceUnavailableException();
+          throw error;
+        }),
       mimeType: row.mediaType,
     };
   }

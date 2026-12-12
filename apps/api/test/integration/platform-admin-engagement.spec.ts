@@ -27,6 +27,13 @@ import {
   type VerifiedInboundReply,
 } from '../../src/platform/admin/support-inbound.js';
 import { AtomicSupportInboundStore } from '../../src/platform/admin/support-inbound-store.js';
+import {
+  STORAGE_PORT,
+  StorageFailure,
+  type StoragePort,
+} from '../../src/platform/storage/storage.port.js';
+import { MALWARE_SCANNER } from '../../src/platform/storage/malware-scanner.port.js';
+import type { MalwareScannerDouble } from '../support/malware-scanner-double.js';
 const sharedRoot = path.resolve('.tools/p4-shared-' + randomUUID());
 const secret =
   'test-only-secret-for-foundation-contracts-at-least-32-characters';
@@ -106,9 +113,9 @@ const post = (actor: Actor, path: string, body: object, key = randomUUID()) =>
     .set('Idempotency-Key', key)
     .send(body);
 const general = '00000000-0000-4000-8000-000000000116';
-async function ticket() {
+async function ticket(actor = owner) {
   return (
-    await post(owner, 'support/tickets', {
+    await post(actor, 'support/tickets', {
       queueId: general,
       subject: 'Private support',
       category: 'GENERAL',
@@ -349,6 +356,116 @@ it('stores scanned private evidence, blocks foreign downloads and keeps referenc
   await app.get(EngagementEvidence).sweep();
   expect(await db.client.p4Evidence.count({ where: { id: row.id } })).toBe(1);
 });
+it('returns 503 for unscannable evidence downloads without deleting attached bytes', async () => {
+  const subject = await user();
+  const foreign = await user();
+  const t = await post(subject, 'support/tickets', {
+    queueId: general,
+    subject: 'Synthetic scanner outage',
+    category: 'GENERAL',
+    body: 'Synthetic evidence download',
+  }).expect(200);
+  const upload = await post(
+    subject,
+    'support/tickets/' + t.body.id + '/evidence',
+    {
+      filename: 'synthetic.txt',
+      mediaType: 'text/plain',
+      base64: Buffer.from('Harmless synthetic download').toString('base64'),
+    },
+  ).expect(200);
+  const url =
+    'support/tickets/' + t.body.id + '/evidence?evidenceId=' + upload.body.id;
+  const row = await db.client.p4Evidence.findUniqueOrThrow({
+    where: { id: upload.body.id },
+  });
+  const scanner = app.get<MalwareScannerDouble>(MALWARE_SCANNER);
+  const calls = scanner.calls;
+  scanner.outcome = 'UNAVAILABLE';
+  try {
+    await get(foreign, url).expect(404);
+    expect(scanner.calls).toBe(calls);
+    const refused = await get(subject, url).expect(503);
+    expect(refused.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(
+      await db.client.p4Evidence.findUniqueOrThrow({ where: { id: row.id } }),
+    ).toEqual(row);
+  } finally {
+    scanner.outcome = null;
+  }
+  await get(subject, url).expect(200);
+});
+it.each([
+  ['UNAVAILABLE', 503, 'SERVICE_UNAVAILABLE'],
+  ['INVALID', 400, 'BAD_REQUEST'],
+  ['LIMIT', 413, 'PAYLOAD_TOO_LARGE'],
+] as const)(
+  'maps evidence storage %s safely and retains durable cleanup',
+  async (failure, status, code) => {
+    const subject = await user();
+    const foreign = await user();
+    const t = await ticket(subject);
+    const body = {
+      filename: 'synthetic-evidence.txt',
+      mediaType: 'text/plain',
+      base64: Buffer.from('Harmless synthetic evidence').toString('base64'),
+    };
+    const before = await db.client.p4Evidence.findMany({
+      select: { id: true },
+    });
+    const storage = app.get<StoragePort>(STORAGE_PORT);
+    const write = vi
+      .spyOn(storage, 'write')
+      .mockRejectedValue(new StorageFailure(failure));
+    try {
+      await post(foreign, 'support/tickets/' + t.id + '/evidence', body).expect(
+        404,
+      );
+      expect(write).not.toHaveBeenCalled();
+      const response = await post(
+        subject,
+        'support/tickets/' + t.id + '/evidence',
+        body,
+      ).expect(status);
+      expect(response.body).toEqual({
+        error: {
+          code,
+          message: expect.any(String),
+          requestId: expect.any(String),
+        },
+      });
+      expect(JSON.stringify(response.body)).not.toMatch(
+        /synthetic|objectKey|scanEngine|Private storage/,
+      );
+      const staged = await db.client.p4Evidence.findMany({
+        where: { id: { notIn: before.map((row) => row.id) } },
+      });
+      expect(staged).toHaveLength(1);
+      expect(staged[0]).toMatchObject({
+        ownerUserId: subject.id,
+        state: 'DELETING',
+        scanEngine: 'PENDING',
+        ticketId: null,
+      });
+      await get(subject, 'support/tickets/' + t.id)
+        .expect(200)
+        .expect((result) => {
+          expect(result.body.evidence).toEqual([]);
+        });
+      expect(
+        await db.client.p4UserReceipt.count({
+          where: {
+            userId: subject.id,
+            operation: 'support.evidence',
+            result: { path: ['id'], equals: staged[0]!.id },
+          },
+        }),
+      ).toBe(0);
+    } finally {
+      write.mockRestore();
+    }
+  },
+);
 it('keeps the real inbound runtime disabled and applies authenticated fixture replies through PostgreSQL and storage', async () => {
   expect((await app.get(SupportInboundRuntime).receive({})).code).toBe(
     'INBOUND_DISABLED',
