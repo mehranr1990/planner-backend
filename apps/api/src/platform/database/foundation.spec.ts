@@ -137,6 +137,7 @@ describe('scoped persistence and API conventions', () => {
       ['P2025', 404],
       ['P2034', 409],
       ['P2024', 503],
+      ['P2028', 503],
       ['P1001', 503],
     ] as const) {
       expect(
@@ -151,6 +152,16 @@ describe('scoped persistence and API conventions', () => {
     }
     expect(persistenceStatus({ code: 'P2002' })).toBeUndefined();
     expect(persistenceStatus(new Error('P2002'))).toBeUndefined();
+    // SH-B1: pg-pool's exact acquisition-timeout error is an overload (503); look-alikes are not.
+    expect(
+      persistenceStatus(new Error('timeout exceeded when trying to connect')),
+    ).toBe(503);
+    expect(
+      persistenceStatus(
+        new TypeError('timeout exceeded when trying to connect'),
+      ),
+    ).toBeUndefined();
+    expect(persistenceStatus(new Error('timeout exceeded'))).toBeUndefined();
   });
   it('rejects undeclared/sensitive event payload and schema versions', () => {
     const event = {

@@ -1528,6 +1528,86 @@ describe('P2-04 assignment, work projections and private scheduling', () => {
       work.list(outsider.actor, p.id, t.id, { limit: 25 }),
     ).rejects.toThrow();
   });
+  it('SH-B2: archived, deleted or left Projects never break the unified Project task calendar', async () => {
+    const calendar = app.get(CalendarAggregation);
+    const accepted = async () => {
+      const p = await project(),
+        t = await task(p.id);
+      const r = await assignment(p.id, t.id);
+      await work.respond(member.actor, p.id, t.id, r.id, 1, {
+        decision: 'ACCEPTED',
+      });
+      const source = await client.task.findUniqueOrThrow({
+        where: { id: t.id },
+      });
+      await work.schedule(owner.actor, p.id, t.id, {
+        revision: source.revision,
+        value: {
+          plannedStartAt: null,
+          dueAt: '2030-02-04T10:00:00.000Z',
+          scheduledDate: null,
+        },
+      });
+      return { p, t, seat: r.recipientAccessId };
+    };
+    const tasks = (who: Person) =>
+      calendar
+        .read(
+          who.actor,
+          c.UnifiedCalendarQuerySchema.parse({
+            from: '2030-02-03',
+            to: '2030-02-06',
+            timezone: 'UTC',
+            sourceKind: 'PROJECT',
+            kind: 'TASK',
+            limit: 100,
+          }),
+        )
+        .then((r) => r.items.map((i) => i.resourceId));
+    const live = await accepted(),
+      archived = await accepted(),
+      deleted = await accepted(),
+      left = await accepted();
+    expect(await tasks(member)).toEqual(
+      expect.arrayContaining([
+        live.t.id,
+        archived.t.id,
+        deleted.t.id,
+        left.t.id,
+      ]),
+    );
+    const rev = async (id: string) =>
+      (await client.project.findUniqueOrThrow({ where: { id } })).revision;
+    await projects.lifecycle(
+      owner.actor,
+      archived.p.id,
+      await rev(archived.p.id),
+      'archive',
+    );
+    // Approved semantics: accepted work of an archived Project stays readable (allowArchived).
+    expect(await tasks(member)).toContain(archived.t.id);
+    const depart = async (x: { p: { id: string }; seat: string }) => {
+      const seat = await client.contextAccess.findUniqueOrThrow({
+        where: { id: x.seat },
+      });
+      await service.leave(member.actor, x.p.id, seat.revision);
+    };
+    await depart(left);
+    await depart(deleted);
+    await projects.lifecycle(
+      owner.actor,
+      deleted.p.id,
+      await rev(deleted.p.id),
+      'delete',
+      password,
+    );
+    const after = await tasks(member);
+    expect(after).toEqual(expect.arrayContaining([live.t.id, archived.t.id]));
+    expect(after).not.toContain(left.t.id);
+    expect(after).not.toContain(deleted.t.id);
+    // The owner is not assigned: nothing is projected and nothing fails.
+    expect(await tasks(owner)).toEqual([]);
+  });
   it('removes closing-custodian sources from projections while retaining the user private block', async () => {
     const custodian = await person(),
       p = await project(custodian),

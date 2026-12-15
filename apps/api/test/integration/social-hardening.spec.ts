@@ -21,6 +21,7 @@ import {
   SocialData,
 } from '../../src/modules/social/public/index.js';
 import { SocialGroupExitService } from '../../src/modules/social/application/group-exit.service.js';
+import { CalendarAggregation } from '../../src/modules/personal-aggregation/calendar-aggregation.service.js';
 import { SocialGroupConversationService } from '../../src/modules/social/application/group-conversation.service.js';
 import { MessagingService } from '../../src/modules/messaging/public/index.js';
 import { ExportBudget } from '../../src/platform/lifecycle/personal-data.js';
@@ -595,6 +596,48 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
       outstandingBalanceConfirmation: check.deletion!.confirmation!,
     });
     expect(await db.socialExpense.count({ where: { groupId: g.id } })).toBe(1);
+  });
+
+  it('SH-B2: a left or deleted Group does not break the unified Social calendar, and exposes nothing', async () => {
+    const calendar = app.get(CalendarAggregation);
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+    const social = (who: Person) =>
+      calendar.read(who.actor, {
+        from: day(1),
+        to: day(60),
+        timezone: 'UTC',
+        sourceKind: 'SOCIAL',
+        kind: 'SOCIAL_ACTIVITY',
+        limit: 100,
+      });
+    const ids = async (who: Person) =>
+      (await social(who)).items.map((i) => i.resourceId);
+    const g = await group(bob, carol);
+    const grouped = await activity(g.id, 'Group calendar outing'),
+      independent = await activity(null, 'Independent calendar trip');
+    await activities.join(bob.actor, grouped.id, key());
+    await activities.join(carol.actor, grouped.id, key());
+    await attend(independent.id, bob);
+    expect(await ids(bob)).toEqual(
+      expect.arrayContaining([grouped.id, independent.id]),
+    );
+    // Bob leaves the Group while still holding his Activity participation row.
+    const check = await exit.check(bob.actor, g.id);
+    await exit.leave(bob.actor, g.id, check.membershipRevision, undefined);
+    const afterLeave = await ids(bob);
+    expect(afterLeave).toContain(independent.id);
+    expect(afterLeave).not.toContain(grouped.id);
+    // The Owner deletes the Group: nobody's calendar fails, and its activity is gone for everyone.
+    const owner = await exit.check(alice.actor, g.id);
+    await exit.delete(alice.actor, g.id, owner.deletion!.groupRevision, {
+      password,
+    });
+    for (const who of [alice, bob, carol]) {
+      const rows = await ids(who);
+      expect(rows).not.toContain(grouped.id);
+      if (who !== carol) expect(rows).toContain(independent.id);
+    }
   });
 
   it('after Group deletion and past the deadline, parties keep only their own ledger', async () => {

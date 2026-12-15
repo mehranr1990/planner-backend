@@ -1035,6 +1035,60 @@ describe('P5-05 meetings decisions and announcements', () => {
       await expect(meetings.get(outsider.actor, m.id)).rejects.toThrow();
     },
   );
+  it('SH-B2: an archived or left Project meeting never breaks the unified calendar and is not exposed', async () => {
+    const calendar = app.get(CalendarAggregation);
+    const fixture = async () => {
+      const source = await work('PROJECT');
+      const seat = await join(source.id, alice);
+      const m = await meeting([alice], { id: source.id, kind: 'PROJECT' });
+      await admit(m.id, alice);
+      return { source, seat, m };
+    };
+    const meetingsOf = async (who: Person, sourceKind?: 'PROJECT') =>
+      (
+        await calendar.read(
+          who.actor,
+          c.UnifiedCalendarQuerySchema.parse({
+            from: '2026-12-01',
+            to: '2026-12-02',
+            timezone: 'UTC',
+            ...(sourceKind ? { sourceKind } : {}),
+            limit: 100,
+          }),
+        )
+      ).items
+        .filter((i) => i.kind === 'MEETING')
+        .map((i) => i.resourceId);
+    const live = await fixture(),
+      archived = await fixture(),
+      left = await fixture();
+    for (const who of [alice, owner])
+      expect(await meetingsOf(who, 'PROJECT')).toEqual(
+        expect.arrayContaining([live.m.id, archived.m.id, left.m.id]),
+      );
+    const revision = async (id: string) =>
+      (await db.project.findUniqueOrThrow({ where: { id } })).revision;
+    await projects.lifecycle(
+      owner.actor,
+      archived.source.id,
+      await revision(archived.source.id),
+      'archive',
+    );
+    await collaboration.leave(alice.actor, left.source.id, left.seat.revision);
+    // Previously the whole aggregation failed with 404 once one listed meeting became unavailable.
+    for (const sourceKind of ['PROJECT', undefined] as const) {
+      const mine = await meetingsOf(alice, sourceKind);
+      expect(mine).toContain(live.m.id);
+      expect(mine).not.toContain(archived.m.id);
+      expect(mine).not.toContain(left.m.id);
+      const organiser = await meetingsOf(owner, sourceKind);
+      expect(organiser).toEqual(expect.arrayContaining([live.m.id, left.m.id]));
+      expect(organiser).not.toContain(archived.m.id);
+    }
+    // The archived meeting stays unavailable through every path, and outsiders see nothing.
+    await expect(meetings.get(alice.actor, archived.m.id)).rejects.toThrow();
+    expect(await meetingsOf(outsider, 'PROJECT')).toEqual([]);
+  });
   it('requires source membership and explicit work action release before one authoritative task is created', async () => {
     const source = await work();
     await join(source.id);

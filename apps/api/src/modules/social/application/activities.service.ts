@@ -96,42 +96,61 @@ export class SocialActivitiesService {
         code: 'AGGREGATION_QUERY_TOO_BROAD',
       });
     const items: c.UnifiedPersonalItem[] = [];
-    for (const [groupId, rows] of groups)
-      await this.rt.run(actor, groupId, [], async (tx, now, locked) => {
-        const current = await tx.socialActivity.findMany({
-          where: { groupId, id: { in: rows.map((r) => r.id) } },
-        });
-        const accessById = await this.rt.accessMany(tx, actor, current, locked);
-        for (const act of current) {
-          const access = accessById.get(act.id)!;
-          if (
-            act.state === 'DELETED' ||
-            !(access.active || access.participant?.state === 'INVITED')
-          )
-            continue;
-          items.push(
-            c.unifiedItem({
-              kind: 'SOCIAL',
-              contextId: groupId ?? act.id,
-              spaceId: groupId,
-              socialGroupId: groupId,
-              resourceKind: 'ACTIVITY',
-              id: act.id,
-              title: act.title,
-              revision: act.revision,
-              state: act.state,
-              path:
-                access.participant?.state === 'INVITED'
-                  ? '/api/v1/social-activities'
-                  : '/api/v1/social-activities/' + act.id,
-              startAt: act.startsAt.toISOString(),
-              endAt: act.endsAt.toISOString(),
-              timezone: act.timezone,
-              actionRequired: access.participant?.state === 'INVITED',
-            }),
+    for (const [groupId, rows] of groups) {
+      // SH-B2: a deleted / closing Group is no longer admissible (the kernel answers 404 before any read).
+      // Its activities are not projected; that refusal must not fail the caller's other sources. Only that
+      // admission refusal of a Group context is skipped; every other error still propagates.
+      const project = this.rt.run(
+        actor,
+        groupId,
+        [],
+        async (tx, now, locked) => {
+          const current = await tx.socialActivity.findMany({
+            where: { groupId, id: { in: rows.map((r) => r.id) } },
+          });
+          const accessById = await this.rt.accessMany(
+            tx,
+            actor,
+            current,
+            locked,
           );
-        }
-      });
+          for (const act of current) {
+            const access = accessById.get(act.id)!;
+            if (
+              act.state === 'DELETED' ||
+              !(access.active || access.participant?.state === 'INVITED')
+            )
+              continue;
+            items.push(
+              c.unifiedItem({
+                kind: 'SOCIAL',
+                contextId: groupId ?? act.id,
+                spaceId: groupId,
+                socialGroupId: groupId,
+                resourceKind: 'ACTIVITY',
+                id: act.id,
+                title: act.title,
+                revision: act.revision,
+                state: act.state,
+                path:
+                  access.participant?.state === 'INVITED'
+                    ? '/api/v1/social-activities'
+                    : '/api/v1/social-activities/' + act.id,
+                startAt: act.startsAt.toISOString(),
+                endAt: act.endsAt.toISOString(),
+                timezone: act.timezone,
+                actionRequired: access.participant?.state === 'INVITED',
+              }),
+            );
+          }
+        },
+      );
+      if (groupId === null) await project;
+      else
+        await project.catch((error: unknown) => {
+          if (!(error instanceof NotFoundException)) throw error;
+        });
+    }
     return {
       items: items
         .filter((i) => c.unifiedMatches(i, q))

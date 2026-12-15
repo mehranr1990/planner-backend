@@ -497,7 +497,8 @@ export class MeetingsService {
       try {
         items.push(await this.get(actor, row.id));
       } catch (error) {
-        if (sourceFilter) throw error;
+        // SH-B2: a meeting that is no longer available to me (403 / 404, e.g. its Project was archived or I
+        // left it) is left out exactly as in the unfiltered list; any other failure still propagates.
         if (!meetingUnavailable(error)) throw error;
       }
       if (items.length > q.limit) break;
