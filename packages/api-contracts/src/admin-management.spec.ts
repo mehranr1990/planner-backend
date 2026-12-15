@@ -3,8 +3,53 @@ import {
   adminManagementRoutes,
   adminManagementResponses,
   AdminUserDetailSchema,
+  AdminWorkspaceCreateSchema,
   AdminWorkspaceProfileSchema,
 } from './admin-management.js';
+import { adminPaths } from './admin-openapi.js';
+describe('Admin retention catalog contract (G-1)', () => {
+  const query =
+    adminManagementRoutes['GET workspaces/retention-policies'].schema;
+  it('reads Team, Company and the Personal policy; context stays required', () => {
+    for (const context of ['TEAM', 'COMPANY', 'PERSONAL'])
+      expect(query.safeParse({ context }).success, context).toBe(true);
+    for (const bad of [
+      {},
+      { context: 'PROJECT' },
+      { context: 'SOCIAL_GROUP' },
+      { context: 'TEAM', extra: 1 },
+    ])
+      expect(query.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+  it('never makes Personal a creatable Workspace type', () => {
+    expect(AdminWorkspaceCreateSchema.shape.type.options).toEqual([
+      'TEAM',
+      'COMPANY',
+    ]);
+  });
+  it('publishes the runtime requirement and keeps defaulted filters optional', () => {
+    const params = (path: string) =>
+      (
+        adminPaths[path]!.get as {
+          parameters: Array<{
+            name: string;
+            in: string;
+            required?: boolean;
+            schema: { enum?: string[] };
+          }>;
+        }
+      ).parameters;
+    const context = params('/api/v1/admin/workspaces/retention-policies').find(
+      (p) => p.name === 'context',
+    )!;
+    expect(context.required).toBe(true);
+    expect(context.schema.enum).toEqual(['TEAM', 'COMPANY', 'PERSONAL']);
+    const limit = params('/api/v1/admin/users').find(
+      (p) => p.in === 'query' && p.name === 'limit',
+    )!;
+    expect(limit.required).toBeUndefined();
+  });
+});
 describe('Platform Admin P1 contract boundaries', () => {
   it('defines a concrete nonempty success contract for every JSON operation', () => {
     expect(Object.keys(adminManagementResponses).sort()).toEqual(

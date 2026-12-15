@@ -45767,8 +45767,9 @@
             "name": "context",
             "schema": {
               "type": "string",
-              "enum": ["TEAM", "COMPANY"]
-            }
+              "enum": ["TEAM", "COMPANY", "PERSONAL"]
+            },
+            "required": true
           }
         ],
         "responses": {

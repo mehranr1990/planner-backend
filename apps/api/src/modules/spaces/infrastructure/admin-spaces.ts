@@ -65,8 +65,8 @@ export class AdminSpaces {
     @Inject(RetentionSelectionService)
     private readonly retention: RetentionSelectionService,
   ) {}
-  retentionCatalog(query: { context: 'TEAM' | 'COMPANY' }) {
-    return this.retention.catalog(query);
+  retentionCatalog(query: { context: 'TEAM' | 'COMPANY' | 'PERSONAL' }) {
+    return this.retention.adminCatalog(query);
   }
   async detail(id: string, tx: Prisma.TransactionClient = this.db.client) {
     const [row] = await tx.$queryRaw<Workspace[]>(

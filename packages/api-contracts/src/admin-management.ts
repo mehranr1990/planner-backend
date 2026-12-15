@@ -9,8 +9,9 @@ import {
 import { z } from 'zod';
 import { RetentionPolicyCatalogSchema } from './backend-completion.js';
 
+/** PERSONAL returns the owner-approved Personal policy (read-only metadata); it is never a creatable Workspace type. */
 export const AdminWorkspaceRetentionQuerySchema = z.strictObject({
-  context: z.enum(['TEAM', 'COMPANY']),
+  context: z.enum(['TEAM', 'COMPANY', 'PERSONAL']),
 });
 
 export const AdminReasonSchema = z.strictObject({

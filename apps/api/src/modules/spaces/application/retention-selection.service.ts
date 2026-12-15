@@ -72,6 +72,20 @@ export class RetentionSelectionService {
     if (!p) throw new NotFoundException();
     return p;
   }
+  /**
+   * Platform Admin view of the same catalog. The Personal policy is the single
+   * owner-approved policy, not any account's data, so it needs no ordinary actor;
+   * Team/Company keep the ordinary catalog path and its Shared kernel gate.
+   */
+  async adminCatalog(query: { context: 'TEAM' | 'COMPANY' | 'PERSONAL' }) {
+    if (query.context === 'PERSONAL')
+      return c.RetentionPolicyCatalogSchema.parse({
+        items: [
+          personalRetentionPolicy(this.config.PERSONAL_ERASURE_POLICY_VERSION),
+        ],
+      });
+    return this.catalog(query);
+  }
   /** Applicable catalog entries; holds and obligations are never disclosed. */
   async catalog(
     query: z.infer<typeof c.RetentionPolicyCatalogQuerySchema>,

@@ -48446,9 +48446,11 @@
               "type": "string",
               "enum": [
                 "TEAM",
-                "COMPANY"
+                "COMPANY",
+                "PERSONAL"
               ]
-            }
+            },
+            "required": true
           }
         ],
         "responses": {

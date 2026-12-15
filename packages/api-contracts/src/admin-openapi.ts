@@ -273,7 +273,18 @@ for (const [route, spec] of Object.entries(adminManagementRoutes)) {
         : []),
       ...(method === 'GET'
         ? Object.entries(z.toJSONSchema(spec.schema).properties ?? {}).map(
-            ([name, schema]) => ({ in: 'query', name, schema }),
+            ([name, schema]) => ({
+              in: 'query',
+              name,
+              schema,
+              // Publish the runtime requirement; omitting it advertised required filters as optional.
+              // Input mode: parameters with server defaults stay optional for callers.
+              ...(z
+                .toJSONSchema(spec.schema, { io: 'input' })
+                .required?.includes(name)
+                ? { required: true }
+                : {}),
+            }),
           )
         : []),
     ],
