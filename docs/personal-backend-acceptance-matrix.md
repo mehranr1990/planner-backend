@@ -36,7 +36,7 @@ Relevant tests:
 [contract additions](../tooling/compatibility/personal-runtime.spec.ts).
 
 Final acceptance command results and exclusions are authoritative in
-[completion](personal-backend-completion.md). This matrix does not assert live
+completion (historical record, removed 2026-12-15; `git show 6a4456d:docs/personal-backend-completion.md`). This matrix does not assert live
 repair, a production migration, a deployment or a completed Full Account Export.
 
 Final acceptance: 13/13 Personal API tests and all 18 affected integration tests passed. The broad run initially had 1,371 passes, six failures and one environment skip; the six failures are resolved by the documented correction/rerun evidence. Migration acceptance passed. B02 suites and live ClamAV were not run as detailed in the completion report. Build, types, architecture, contracts, formatting and affected lint checks passed.

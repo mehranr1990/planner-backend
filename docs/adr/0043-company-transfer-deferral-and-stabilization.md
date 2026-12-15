@@ -59,7 +59,7 @@ The current task remains Platform Admin P1 only; no P2–P7, frontend, productio
 migration, deployment, commit or push is authorized by this exception.
 
 Implementation/verification status is recorded in
-[the P1 work record](../platform-admin-p1-work-record.md); approval of this exception
+the P1 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p1-work-record.md`); approval of this exception
 does not establish successful acceptance before its tests and final gates pass.
 
 Status: **APPROVED by the owner for local P4-06 stabilization, 2026-11-08**.
@@ -139,6 +139,6 @@ local test database. The owner explicitly approved a separate verified local tes
 baseline while preserving that database unchanged. The final acceptance uses the
 new canonical baseline with all SQL checksums verified; protected environment files,
 historical migrations, old data and ledger remain untouched. See the
-[final acceptance report](../p4-06-final-report.md#approved-canonical-test-baseline).
+final acceptance report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p4-06-final-report.md`).
 This environment decision changes no product scope, permission, retention rule or
 production/activation boundary, and authorizes no repair of the legacy database.

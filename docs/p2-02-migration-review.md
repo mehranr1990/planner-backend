@@ -68,4 +68,4 @@ malformed snapshot/terminal/reauthentication evidence and competing pending
 handovers, while observed-lock race tests verify application fencing. Application
 of reviewed migrations is limited to the guarded isolated `_test` database and
 owned random test schemas. No development or production database was changed.
-Final command results and local evidence paths are in `p2-02-report.md`.
+Final command results and local evidence paths are in `p2-02-report.md` (historical record at `6a4456d`).

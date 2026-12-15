@@ -4,7 +4,7 @@ Backend batch: P3-GAP-CLOSURE. Frontend has not been modified. Use canonical
 `docs/api/openapi.json`, its handoff copy and the exported Zod schemas in
 `packages/api-contracts/src/team-gap-closure.ts`. Do not infer authority from a
 visible Team/Project selector. Implementation/verification status is recorded in
-`docs/p3-gap-closure-report.md`. The explicitly authorized isolated test backup,
+`docs/p3-gap-closure-report.md` (historical record at `6a4456d`). The explicitly authorized isolated test backup,
 restore and corrected M071 replay passed preservation checks. This document does
 not authorize live activation.
 

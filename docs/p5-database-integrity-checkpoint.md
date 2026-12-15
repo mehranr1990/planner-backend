@@ -30,7 +30,7 @@ Notifications' failed attempt started at 2026-10-28T22:03:00.005Z and was marked
 rolled back at 22:03:46.628Z. Its canonical successor finished at 22:03:46.632Z.
 The notifications successor has zero applied steps because the earlier approved
 recovery completed additive DDL and resolved the migration as applied; the
-[P1-10 report](p1-10-report.md) records this explicitly.
+P1-10 report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p1-10-report.md`) records this explicitly.
 
 The canonical hashes match all of:
 
@@ -39,7 +39,7 @@ The canonical hashes match all of:
 - Original published Git versions: finance commit
   `dbe3de6573473321db73a29f5faf9906ce3ee76a` and notifications commit
   `6c5a6220b8cd08c49bd514e4494d94c794011699`.
-- The [P1-09](p1-09-report.md) and [P1-10](p1-10-report.md) completion reports and
+- The P1-09 (historical record, removed 2026-12-15; `git show 6a4456d:docs/p1-09-report.md`) and P1-10 (historical record, removed 2026-12-15; `git show 6a4456d:docs/p1-10-report.md`) completion reports and
   the current isolated test database's successful ledger entries.
 - The existing verified `.tools/p2-finalize-dev-baseline.json`. Its two historical
   rollback rows, including IDs, hashes and timestamps, are identical to development
@@ -96,4 +96,4 @@ No subagents, frontend changes, tests, builds, lint, formatting, quality gates,
 migration rehearsals, Shared activation, realtime features, Phase 6 implementation,
 production/staging access or production deployment occurred in this finalization.
 Existing implementation verification remains recorded in the
-[P5 completion report](p5-gap-closure-report.md). No integrity blocker remains.
+P5 completion report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p5-gap-closure-report.md`). No integrity blocker remains.

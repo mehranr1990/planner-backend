@@ -2,7 +2,7 @@
 
 **Resolution for P4-06 LOCAL acceptance, owner-approved 2026-11-08:** preserve the
 legacy database unchanged and select a separate newly created canonical test
-baseline. This is verified in [the final report](p4-06-final-report.md#approved-canonical-test-baseline).
+baseline. This is verified in the final report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p4-06-final-report.md`).
 All 63 new-baseline SQL checksums, the 637-FK catalog, seven enabled financial
 triggers and 40 affected integration tests pass. Read-only before/after snapshots
 confirm all 190 legacy table datasets, its ledger and catalog are unchanged.

@@ -40,5 +40,5 @@ compiled tooling/scripts/p1-09-smoke.ts and mandatory migration upgrade harness.
 The density scenario rejects 10001 relevant postings without truncation and tests
 exact accepted-boundary totals and export. User/Space filters remain enforced.
 
-See [completion report](p1-09-report.md) for observed commands, counts/checksums,
+See completion report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p1-09-report.md`) for observed commands, counts/checksums,
 approved zero-step migration recovery and final Git status. P1-10 is NOT STARTED.

@@ -104,7 +104,7 @@ they are not outstanding requests to change this accepted scope.
 The owner subsequently approved a separate verified local test baseline, preserving
 the existing database after its pre-existing M031 drift was identified. The new
 canonical baseline, unchanged legacy data/catalog and 40 affected integration tests
-are verified in the [final report](p4-06-final-report.md#approved-canonical-test-baseline).
+are verified in the final report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p4-06-final-report.md`).
 Protected environment files and historical SQL/ledger rows remain untouched.
 All P4-06 local acceptance decisions are resolved. Actual transfer, production,
 Shared activation, commit/push and Phase 5 remain outside this authorization.

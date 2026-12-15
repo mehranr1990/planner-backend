@@ -1,7 +1,7 @@
 # Phase 2 local security and retention closeout
 
 Work item: **Phase 2 local security closeout (L1–L4)**, authorized after acceptance
-of the [local readiness review](phase-2-local-readiness-review.md), 2026-11-05.
+of the local readiness review (historical record, removed 2026-12-15; `git show 6a4456d:docs/phase-2-local-readiness-review.md`), 2026-11-05.
 Status: **COMPLETE for the authorized local implementation and verification**.
 
 ## Implementation and invariants

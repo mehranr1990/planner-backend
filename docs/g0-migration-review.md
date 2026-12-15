@@ -83,7 +83,7 @@ interruption/resume/repeat; negative custody/role/scope/export/closure probes; v
 durable closure; Personal cascade; unchanged synthetic bytes; and read-only before/
 after configured database rows/constraints/pg-boss metadata. The sanitized report
 is under ignored .tools/g0-rehearsal-*; final results are in the
-[execution report](g0-execution-report.md).
+execution report (historical record, removed 2026-12-15; `git show 6a4456d:docs/g0-execution-report.md`).
 
 These SQL probes are not implemented HTTP permissions, membership workflows or
 application fencing races. Those remain P2-01/later acceptance tests. Retention

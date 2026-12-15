@@ -27,5 +27,5 @@ required. No Phase 1 job, recurrence, Goal, calendar, bulk or sync capability is
 activated. P1-02 remains unstarted.
 
 Verification results and migration checksums are recorded in
-[the batch report](./p1-01-report.md). Docker deployment verification is DEFERRED,
+the batch report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p1-01-report.md`). Docker deployment verification is DEFERRED,
 never reported as a local pass.

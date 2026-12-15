@@ -89,8 +89,10 @@ development/pre-production seed. Do not copy development data/policies to produc
 
 A second synthetic Company reviewer account was created through Better Auth and
 verified through the private mail sink. Sign-in, `/me` and Company list returned
-200; the verification session was signed out. Its credentials are in ignored
-`.tools/company-development-accounts.json` (`second`); never commit or log them.
+200; the verification session was signed out. Its credentials are in
+`%LOCALAPPDATA%\mehran-planner\local-dev-credentials\company-development-accounts.json`
+(`second`; moved out of the repository on 2026-12-16, user-only ACL); never commit or
+log them.
 It accepted a recipient-bound invitation as MEMBER in the synthetic Company
 `ccd4876a-92c4-40b9-803d-f6dfefbc8c4d` and can read it; Company edits remain denied.
 The original dedicated synthetic Projects verification account was reused as Owner

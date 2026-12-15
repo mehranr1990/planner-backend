@@ -122,7 +122,7 @@ the active scope and fresh custodian account before returning its generic label.
 
 All rows belong to P2-02, authorized by the owner's explicit continuation on
 2026-11-04. Status is IMPLEMENTED; final proof and acceptance results are recorded
-in `p2-02-report.md`. Scope is the existing independent shared Project custody and
+in `p2-02-report.md` (historical record at `6a4456d`). Scope is the existing independent shared Project custody and
 its root AccessScope, with no Team/Company linkage. Operation IDs below are the
 actual identifiers in the generated `docs/api/openapi.json`.
 

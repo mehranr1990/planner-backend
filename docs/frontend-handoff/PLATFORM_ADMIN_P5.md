@@ -1,7 +1,7 @@
 # Platform Admin P5 frontend handoff
 
 Backend contracts only; no frontend changes or deployment. Acceptance evidence:
-[P5 work record](../platform-admin-p5-work-record.md). Exact request/response types
+P5 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p5-work-record.md`). Exact request/response types
 come from api-contracts/admin-commerce.ts and the synchronized OpenAPI snapshot.
 
 There are 51 Admin, 14 ordinary authenticated and

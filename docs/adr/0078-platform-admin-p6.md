@@ -2,7 +2,7 @@
 
 Local implementation verification: **COMPLETE — LOCAL DEVELOPMENT**, 2026-11-26;
 final complete runs passed 1,018 repository and 1,362 PostgreSQL cases. Full evidence
-and release-only exclusions are in [the P6 work record](../platform-admin-p6-work-record.md).
+and release-only exclusions are in the P6 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p6-work-record.md`).
 No P6 publication, deployment or P7 authorization is implied.
 
 Status: owner-authorized engineering decisions, 2026-11-26. P6 implementation and

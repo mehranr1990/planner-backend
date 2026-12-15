@@ -1,6 +1,6 @@
 # Platform Admin operational controls
 
-All APIs below use `/api/v1/admin/operations`. See [P3 work record](../platform-admin-p3-work-record.md) for exact permissions, test evidence and acceptance status. Use the separate Admin realm with MFA. Mutations need a trusted Origin, recent persisted MFA, Idempotency-Key and reason. There is no generic shell, SQL, arbitrary-path or privileged content endpoint.
+All APIs below use `/api/v1/admin/operations`. See P3 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p3-work-record.md`) for exact permissions, test evidence and acceptance status. Use the separate Admin realm with MFA. Mutations need a trusted Origin, recent persisted MFA, Idempotency-Key and reason. There is no generic shell, SQL, arbitrary-path or privileged content endpoint.
 
 ## Health, incidents and safe repair
 

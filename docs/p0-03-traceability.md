@@ -16,4 +16,4 @@
 | API compatibility/OpenAPI/CI     | canonical P0-02 signatures + current snapshot; existing quality CI         | compatibility negatives; generated OpenAPI; full quality gate                                                   |
 | No scope expansion               | passive platform storage only                                              | no worker, consumers, jobs, file endpoint, sync, or Phase 1 entities/routes                                     |
 
-Commands and observed results are recorded in [the batch report](./p0-03-report.md).
+Commands and observed results are recorded in the batch report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p0-03-report.md`).

@@ -2,7 +2,7 @@
 
 Status: COMPLETE for the approved local development scope. Final quality is
 13/13 stages, 765 tests in 76 files; compiled API/worker restart, export/deletion
-and replay smoke passes. See the [completion report](./p1-12-report.md).
+and replay smoke passes. See the completion report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p1-12-report.md`).
 ADRs 0022 and revised 0023 are explicitly owner-approved.
 
 P1-11 finalized and pushed as `e906bea18105bdb9882c25d6c2b1380df3ef0967`.

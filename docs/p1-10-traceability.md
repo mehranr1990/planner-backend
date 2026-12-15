@@ -5,7 +5,7 @@ clean working tree/index and independently verified remote hash before P1-10.
 Status: **COMPLETE** under owner-approved ADR 0018 and ADR 0019. Final quality:
 13/13 stages, **678 tests across 67 files**. Compiled API/worker restart smoke and
 all 20 application checksums plus vendor schema/version/hash verification passed.
-Full evidence is recorded in [the completion report](p1-10-report.md).
+Full evidence is recorded in the completion report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p1-10-report.md`).
 
 | Binding requirement                        | Approved owner/boundary                                            | Required verification                                                                |
 | ------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |

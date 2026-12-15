@@ -3,7 +3,7 @@
 Current integration note, 2026-11-27: the adjacent OpenAPI is the synchronized
 complete backend contract, including P0-P7 Admin and final readiness additions.
 The original Phase 0/1 guide below keeps its historical scope and counts.
-Use the [consolidated backend handoff](../platform-admin-backend-handoff.md),
+Use the consolidated backend handoff (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-backend-handoff.md`),
 [22-module matrix](../platform-admin-integration-readiness-matrix.md) and
 [generated Admin API reference](PLATFORM_ADMIN_API_REFERENCE.md) for current
 Admin integration. Do not use the old 37-operation frontend snapshot.

@@ -2,7 +2,7 @@
 
 Status: A01–A08 APPROVED by owner for implementation planning, 2026-10-30.
 Design recorded; the owner subsequently authorized G0 OpenAPI remediation, exact
-SQL review and isolated rehearsal. See [execution evidence](g0-execution-report.md).
+SQL review and isolated rehearsal. See execution evidence (historical record, removed 2026-12-15; `git show 6a4456d:docs/g0-execution-report.md`).
 P2-01 business implementation, application migration deployment and production
 writes remain unauthorized by this register.
 

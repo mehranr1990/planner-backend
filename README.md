@@ -1,24 +1,33 @@
-# Mehran Planner backend
+# Planexa backend (Mehran Planner API)
 
-Phase 0 through batch P0-04: NestJS/Express foundation, Better Auth database-backed
-sessions, verified account/profile/settings APIs, one private personal space per
-identity, strict Zod contracts, Pino logging and enforced module boundaries.
-Database/API foundations include scoped persistence, revisions, cursor helpers,
-metadata-only audits, transactional outbox storage and idempotency receipts.
-Private streamed files use a StoragePort filesystem adapter, server-verified
-content/size/hash, owner-only signed downloads and recoverable cleanup.
+NestJS modular-monolith API and background worker for the Planexa planner: Personal, Project,
+Team, Company, Social and Shared workspaces plus the Platform Admin (Super Admin) API. This
+repository is the contract owner for the Client (`../planner`) and the Super Admin
+(`../planner-admin-front`).
 
-Read [AGENTS.md](./AGENTS.md), [PROJECT_INSTRUCTIONS.md](./PROJECT_INSTRUCTIONS.md)
-and [PHASE_0_1_IMPLEMENTATION.md](./PHASE_0_1_IMPLEMENTATION.md) before changes.
-The [approved environment amendment](./docs/adr/0007-local-development-and-test-runner.md)
-permits local Windows development without Docker.
+**Project state, coverage, open issues and cross-repository instructions:**
+[PLANEXA_MASTER_STATE.md](./PLANEXA_MASTER_STATE.md) (the single authoritative document for all
+three repositories). Coding-agent rules: [AGENTS.md](./AGENTS.md).
 
-## Local setup
+## Architecture summary
 
-Use NVM Node **24.22.1**, pnpm **10.20.0**, and locally provisioned PostgreSQL.
-See the complete [Windows setup and test runbook](./docs/runbooks/local-development.md).
-Configure ignored .env and .env.test.local files from their example templates.
-No credentials, databases or roles are created automatically.
+- NestJS 12 + TypeScript strict, REST + OpenAPI 3.1, Zod contracts in `packages/api-contracts`.
+- PostgreSQL 18 through Prisma 7 (161 reviewed migrations in `prisma/migrations`; never edited,
+  never applied on startup).
+- Better Auth database sessions (separate Admin realm with MFA); pg-boss durable jobs in a
+  separate worker; StoragePort over private volumes with ClamAV scanning; SMTP and Web Push
+  adapters; Pino logs; dependency-cruiser module boundaries.
+- Modules live in `apps/api/src/modules`; platform services in `apps/api/src/platform`.
+  Binding rules: [PROJECT_INSTRUCTIONS.md](./PROJECT_INSTRUCTIONS.md),
+  [PHASE_0_1_IMPLEMENTATION.md](./PHASE_0_1_IMPLEMENTATION.md),
+  [PLATFORM_ADMIN_MASTER_SPEC.md](./PLATFORM_ADMIN_MASTER_SPEC.md) and approved
+  [ADRs](./docs/adr/).
+
+## Setup (local, Windows)
+
+Node **24.22.1** (NVM), pnpm **10.20.0**, locally provisioned PostgreSQL. No Docker is needed for
+development ([ADR 0007](./docs/adr/0007-local-development-and-test-runner.md)). Full guide:
+[local development runbook](./docs/runbooks/local-development.md).
 
 ```powershell
 corepack enable
@@ -28,173 +37,62 @@ pnpm db:generate
 pnpm build
 pnpm config:check
 pnpm db:migrate:deploy
-pnpm db:check
-pnpm start
+pnpm jobs:migrate        # once: reviewed pg-boss schema
+pnpm start               # API; health at /health/live and /health/ready
+pnpm worker              # separate durable worker
 ```
 
-The public health endpoints are http://127.0.0.1:3000/health/live and
-http://127.0.0.1:3000/health/ready. Readiness requires a successful real DB query.
-Missing config fails before listen. No migrations run at startup.
+Copy `.env.example` to the ignored `.env` and `.env.test.example` to `.env.test.local`. No
+credentials, databases or roles are created automatically.
 
-## Development and gates
+## Environment variables (names only)
 
-```powershell
-pnpm dev
-pnpm test:unit
-pnpm test:integration
-pnpm quality
-```
+Defined and validated in `apps/api/src/bootstrap/environment.ts`; missing or invalid values fail
+before listen.
 
-Vitest is the sole test runner; Supertest exercises HTTP. Integration tests require
-an explicitly isolated local database with a name ending in _test. They never
-fall back to application credentials or reset existing schemas. The quality gate runs
-Prisma generation/validation, build/typecheck, format, ESLint, architecture,
-unit/contract/compatibility tests, OpenAPI snapshot/compatibility checks, PostgreSQL
-integration and empty/prior-schema migration replay in disposable test namespaces.
+| Group               | Variables                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime             | `NODE_ENV`, `HOST`, `PORT`, `LOG_LEVEL`, `DB_HEALTH_TIMEOUT_MS`, `DATABASE_URL`, `TRUSTED_PROXY_ADDRESSES`                                                                                                                                                                                                                                                             |
+| Auth and origins    | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `CORS_ORIGINS`, `INVITATION_ACCEPT_URL`, `ADMIN_BULK_MAX`                                                                                                                                                                                                                                                                     |
+| Mail                | `MAIL_MODE`, `MAIL_SINK_DIR`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `NOTIFICATION_EMAIL_ENABLED`, `NOTIFICATION_SINK_DIR`                                                                                                                                                                                                               |
+| Push                | `PUSH_MODE`, `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, `PUSH_VAPID_SUBJECT`                                                                                                                                                                                                                                                                                   |
+| Files and scanning  | `STORAGE_ROOT`, `FILE_MAX_BYTES`, `FILE_UPLOAD_TIMEOUT_MS`, `FILE_UPLOAD_TTL_SECONDS`, `FILE_LINK_TTL_SECONDS`, `MALWARE_SCANNER`, `CLAMAV_HOST`, `CLAMAV_PORT`, `MALWARE_SCAN_TIMEOUT_MS`, `MALWARE_SCAN_MAX_BYTES`, `MALWARE_SIGNATURE_MAX_AGE_HOURS`                                                                                                                |
+| Jobs                | `JOBS_SCHEMA`, `JOBS_POLL_SECONDS`                                                                                                                                                                                                                                                                                                                                     |
+| Privacy and control | `ERASURE_CONTROL_ROOT`, `SHARED_CONTROL_ROOT`, `OPERATIONS_CONTROL_ROOT`, `PERSONAL_EVIDENCE_KEYS`, `PERSONAL_EVIDENCE_ACTIVE_KEY_ID`, `PERSONAL_EVIDENCE_LEGACY_KEY`, `PERSONAL_ERASURE_POLICY_VERSION`, `SHARED_CONTROL_KEYS`, `SHARED_CONTROL_ACTIVE_KEY_ID`, `SHARED_SECURITY_ACCEPTANCE_REFERENCE`, `SHARED_LOCAL_DEVELOPMENT_TEST_MODE` (local development only) |
+| Operator tooling    | `BACKUP_ENCRYPTION_KEY_FILE`, `BACKUP_LOCAL_SEALED_ROOT`, `BACKUP_OFFHOST_ROOT`, `BACKUP_OFFHOST_APPROVAL`, `PLATFORM_BACKUP_OPERATOR_LEASE_ID`, `RESTORE_TARGET_REGISTRY_FILE`                                                                                                                                                                                        |
+| Docker Compose      | see `.env.compose.example` (`POSTGRES_*`, `DOCKER_DATABASE_URL`, `PROXY_*`, `NPM_ADMIN_PORT`, `FRONTEND_CONTEXT`, plus the variables above)                                                                                                                                                                                                                            |
 
-P0-02 adds one additive migration for the provider-owned identity tables,
-UserSettings and Space. Apply it explicitly; API startup never migrates. Integration
-tests deploy migrations only to the guarded test database and remove only their
-own fixture identities. P0-03 adds a second additive migration for platform storage
-and settings revisions. The migration harness can reset only its newly-created,
-random fixture schema; it never resets a database or the existing public schema.
-There is no development seed identity.
-P0-04 adds StoredFile and a nullable audit resource UUID in a third additive
-migration. Configure the private STORAGE_ROOT/limits from .env.example; relative
-local paths resolve from repository root for both start and dev commands. Never
-publish the storage directory through a static server or reverse proxy.
+## Commands
 
-## Structure and API
+| Purpose                                              | Command                                                                                            |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Development server                                   | `pnpm dev`                                                                                         |
+| Build                                                | `pnpm build`                                                                                       |
+| Unit / contract / architecture / compatibility tests | `pnpm test` (or `pnpm test:unit`, `pnpm compatibility`)                                            |
+| Integration tests (isolated `_test` database only)   | `pnpm test:integration`                                                                            |
+| Typecheck, lint, format, boundaries                  | `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm architecture`                            |
+| OpenAPI drift / regeneration                         | `pnpm openapi:check` / `pnpm openapi:generate` (only when inputs change)                           |
+| Migrations                                           | `pnpm db:migrate:deploy`, `pnpm db:migrations:check`                                               |
+| Complete gate (once per batch)                       | `pnpm quality`                                                                                     |
+| Operator tooling                                     | `pnpm ops:admin`, `pnpm personal-data:admin`, `pnpm malware:rescan`, `pnpm retention:catalog:seed` |
+| Cross-repository operation inventory                 | `node tooling/scripts/planexa-inventory.mjs` (writes `docs/planexa-operation-inventory.json`)      |
 
-- apps/api: bootstrap, shared technical services, account/spaces/tasks module boundaries.
-- packages/api-contracts: transport-only Zod schemas; no DB or framework client.
-- prisma: one schema and explicit Prisma configuration.
-- tooling: ESLint, architecture regression probes, compatibility spike and scripts.
-- docs: [API conventions](./docs/api/conventions.md), [OpenAPI](./docs/api/openapi.json),
-  [requirements traceability](./docs/p0-01-traceability.md), runbooks and decisions.
+## Deployment
 
-Account routes are GET/PATCH /api/v1/me, GET/PATCH /api/v1/me/settings and
-GET /api/v1/me/spaces. Better Auth routes live under /api/v1/auth. See the
-[identity runbook](./docs/runbooks/authentication.md) for verification, sign-in,
-sessions, recovery, email changes, required Origin headers and private mail sinks.
-File routes are POST /api/v1/files/uploads, POST /api/v1/files/{id}/complete,
-GET /api/v1/files/{id}/download and DELETE /api/v1/files/{id}. See
-[private file operations](./docs/runbooks/private-files.md) for streamed completion,
-short-lived authenticated links, expiry/renewal, limits and cleanup semantics.
-Test-only validation/ownership probes are never mounted by the application.
-Errors use a uniform safe envelope and UUID request IDs. Pino logs omit request
-content, URLs and credentials. Domain/module imports may cross ownership only
-through documented public exports; CI tests a deliberate prohibited import.
+Docker Compose (postgres, api, worker, web, proxy, clamav, migrate, ops) through
+`deploy/planner-compose.ps1` / `deploy/planner-compose.sh`:
+[Docker deployment guide](./docs/deployment/docker-deployment.md),
+[Docker release checks](./docs/runbooks/docker-release.md),
+[backup and restore](./docs/runbooks/backup-restore.md). Migrations are a controlled one-off step
+(`$P run --rm migrate`). Status and owner checklist: master state §35.
 
-## Future deployment
+## Reference index
 
-Docker Compose remains the approved deployment target. Prepared Docker files
-have **DEFERRED** image/startup/persistence checks. They are not locally verified.
-All applicable checks in the [Docker release runbook](./docs/runbooks/docker-release.md)
-remain mandatory before Docker-based release.
-
-See the [P0-03 reliability contract](./docs/runbooks/database-api-events.md),
-[P0-04 traceability](./docs/p0-04-traceability.md) and coordinated
-[backup/restore requirements](./docs/runbooks/backup-restore.md). Outbox dispatch,
-consumers and jobs were deferred through P1-09; P1-10 activates notification
-dispatch with a separate worker and controlled queue setup. P1-01 adds the
-unified Task aggregate, checklists, labels, recovery, safe history and private
-attachment links. See [task operations](./docs/runbooks/tasks.md) and
-[P1-01 traceability](./docs/p1-01-traceability.md). Its fourth additive migration
-preserves all Phase 0 tables and records. P1-02 adds recurring Tasks and occurrences,
-templates, independent bulk operations and normalized saved filters. See
-[recurrence/tool operations](./docs/runbooks/task-recurrence-tools.md),
-[approved recurrence policy](./docs/adr/0008-task-recurrence-semantics.md) and
-[P1-02 traceability](./docs/p1-02-traceability.md). Its fifth additive migration
-preserves existing Tasks and private links. Catch-up is explicit; no worker is
-activated. Use `pnpm smoke:p1-02` after building for the isolated compiled API smoke.
-P1-03 adds My Day and weekly composition, private planning reviews, explicit
-rollover and configured capacity. Planning references existing Tasks through
-their public contract and never changes Task dates/state. See
-[planning operations](./docs/runbooks/planning.md),
-[approved planning policy](./docs/adr/0009-personal-planning-semantics.md) and
-[P1-03 traceability](./docs/p1-03-traceability.md). Run `pnpm smoke:p1-03`
-after building for the isolated compiled restart smoke. P1-04 is not started.
-
-# P1-04 calendar
-
-Calendar events, recurring schedules, Time Blocks, range views and advisory
-conflicts are documented in [the calendar runbook](docs/runbooks/calendar.md).
-See [requirements traceability](docs/p1-04-traceability.md) and approved
-[ADR 0010](docs/adr/0010-calendar-temporal-semantics.md). After `pnpm quality`,
-run `pnpm smoke:p1-04` for compiled API restart/persistence checks.
-
-## P1-05 habits, routines and water
-
-Habits support exact checkbox/quantity/duration logs, versioned date schedules,
-typed correction history, range-scoped streaks, ordered routines and canonical ML
-water totals. See [ADR 0011](docs/adr/0011-habit-history-and-streak-semantics.md),
-[traceability](docs/p1-05-traceability.md) and the [runbook](docs/runbooks/habits.md).
-Run `pnpm smoke:p1-05` after compilation for restart/persistence evidence.
-
-## P1-06 goals, milestones and life areas
-
-Personal short/long-term Goals support scoped hierarchy, explicit lifecycle,
-manual/metric/exact weighted progress, existing Task/Habit links and immutable
-private reviews. See [ADR 0012](docs/adr/0012-goal-progress-and-history-semantics.md),
-[traceability](docs/p1-06-traceability.md), [runbook](docs/runbooks/goals.md)
-and [batch report](docs/p1-06-report.md). Run `pnpm smoke:p1-06` after building
-to verify compiled API restart persistence and idempotent review replay.
-
-## P1-07 focus, Pomodoro and time tracking
-
-Server-authoritative Focus Sessions retain typed transition history and recover
-across API restarts. Finite Pomodoro phases exclude breaks from actual work;
-manual corrections preserve history and summaries explain overlaps. Task-owned
-estimates and explicit quadrants preserve prior Task contracts. See
-[ADR0013](docs/adr/0013-focus-timers-and-time-accounting.md),
-[traceability](docs/p1-07-traceability.md), [runbook](docs/runbooks/focus.md)
-and [report](docs/p1-07-report.md). Run `pnpm smoke:p1-07` after building.
-
-## P1-08 private writing and capture
-
-Personal Notes and folders, immutable Journal/Mood history, daily check-ins,
-explicit atomic capture triage, deterministic parsing previews and private WAV
-attachments are documented in the [runbook](docs/runbooks/private-writing.md).
-See approved [ADR 0014](docs/adr/0014-private-writing-capture-and-search.md),
-[ADR 0015](docs/adr/0015-private-voice-file-compatibility.md),
-[traceability](docs/p1-08-traceability.md) and [report](docs/p1-08-report.md).
-Journal and Mood are excluded from personal search without per-request opt-in.
-Run `pnpm smoke:p1-08` after building for compiled restart/replay verification.
-
-## P1-09 personal finance
-
-Exact personal accounts and signed ledger postings support income, expenses,
-atomic transfers with recorded-rate FX/fees, reversal/correction history, saved
-Gregorian/Jalali budget periods, explicit recurring bill payments, exclusive
-savings sources and private JSON/CSV reports. Retained expense drafts convert
-atomically without changing P1-08 Capture contracts. See approved
-[ADR 0016](docs/adr/0016-personal-finance-ledger-and-period-semantics.md),
-[ADR 0017](docs/adr/0017-iso-currency-minor-unit-authority.md),
-[runbook](docs/runbooks/finance.md), [traceability](docs/p1-09-traceability.md) and
-[report](docs/p1-09-report.md). Run `pnpm smoke:p1-09` after building.
-
-## P1-10 reminders and notifications
-
-Owned reminders support absolute/local/Task-relative rules, DST-safe quiet hours,
-in-app history and snooze, opt-in email/Push and bounded durable recovery.
-Tasks remain unchanged by delivery. Explicit `pnpm jobs:migrate` installs the
-reviewed pg-boss schema; `pnpm worker` runs a separate compiled worker. The API
-never installs or connects to the queue. See the [runbook](docs/runbooks/notifications.md),
-[traceability](docs/p1-10-traceability.md), approved ADRs
-[0018](docs/adr/0018-reminder-timing-delivery-and-privacy.md) and
-[0019](docs/adr/0019-durable-queue-schema-and-channel-adapters.md).
-Run `pnpm smoke:p1-10` after building.
-
-## P1-11 personal analytics and optional rewards
-
-Owner-scoped, fresh analytics explain Task cohorts, planning selections, canonical
-Habit consistency, Goal snapshots, distinct work time and exact per-currency
-Finance effects. Explicit local-date comparisons retain source history and privacy;
-Journal/Mood are excluded. Optional prospective XP and three participation badges
-use the existing durable worker with independent outbox progress and duplicate
-protection. See approved [ADR 0020](docs/adr/0020-personal-analytics-and-optional-rewards.md),
-[ADR 0021](docs/adr/0021-approved-achievement-catalog-seed.md),
-[runbook](docs/runbooks/insights-and-rewards.md),
-[traceability](docs/p1-11-traceability.md) and [report](docs/p1-11-report.md).
-Run `pnpm smoke:p1-11` after building. P1-12 is not started.
+| Topic                                            | Document                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API conventions and contract                     | [docs/api/conventions.md](./docs/api/conventions.md), [docs/api/openapi.json](./docs/api/openapi.json) (mirror: `docs/frontend-handoff/openapi.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Frontend/Admin API references                    | [docs/frontend-handoff/](./docs/frontend-handoff/)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Architecture                                     | [docs/architecture/](./docs/architecture/), [docs/adr/](./docs/adr/), [docs/g0-implementation-prerequisites.md](./docs/g0-implementation-prerequisites.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Runbooks                                         | [authentication](./docs/runbooks/authentication.md), [tasks](./docs/runbooks/tasks.md), [recurrence/tools](./docs/runbooks/task-recurrence-tools.md), [planning](./docs/runbooks/planning.md), [calendar](./docs/runbooks/calendar.md), [habits](./docs/runbooks/habits.md), [goals](./docs/runbooks/goals.md), [focus](./docs/runbooks/focus.md), [private writing](./docs/runbooks/private-writing.md), [finance](./docs/runbooks/finance.md), [notifications](./docs/runbooks/notifications.md), [insights/rewards](./docs/runbooks/insights-and-rewards.md), [private files](./docs/runbooks/private-files.md), [personal data lifecycle](./docs/runbooks/personal-data-lifecycle.md), [database/API events](./docs/runbooks/database-api-events.md), [shared rate limits](./docs/runbooks/shared-api-rate-limits.md), [support inbound email](./docs/runbooks/support-inbound-email.md), [Platform Admin operations](./docs/runbooks/platform-admin-operations.md) |
+| Batch contracts, migration reviews, traceability | `docs/p*-contract.md`, `docs/p*-migration-review.md`, `docs/p*-traceability.md`, `docs/p*-change-manifest.json`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Compatibility baselines                          | `tooling/compatibility/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

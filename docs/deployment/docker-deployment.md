@@ -1,8 +1,15 @@
 # Docker deployment (Windows Docker Desktop or Linux)
 
-Status: **prepared, not yet executed.** No image has been built and no container
-has run. Verify every step on the target host. Access is HTTPS only, through
-Nginx Proxy Manager (NPM). Plaintext HTTP is never published.
+Status (2026-12-16): this procedure is the supported deployment path. The owner
+operates a deployment at `https://planexa.ir:8443` (owner-reported Backend
+`abdab4f` and Client `5dce458` on 2026-12-12; historical observations only). The
+latest published sources are Backend `6a4456d` and Client `94d97c8`; which
+revision is currently served is **unknown** and is not attested by any endpoint.
+Release-gate items in [docker-release.md](../runbooks/docker-release.md) are not
+recorded as passed. Current state and post-deployment checks:
+[PLANEXA_MASTER_STATE.md](../../PLANEXA_MASTER_STATE.md) §4 and §35. Verify
+every step on the target host. Access is HTTPS only, through Nginx Proxy Manager
+(NPM). Plaintext HTTP is never published.
 
 ## Package
 
@@ -119,7 +126,7 @@ the keys. Never use a Windows host database: `DOCKER_DATABASE_URL` must point at
 $P config --quiet
 $P build
 $P up -d postgres
-$P run --rm migrate          # prisma migrate deploy (110 reviewed migrations), then pg-boss schema
+$P run --rm migrate          # prisma migrate deploy (all reviewed migrations in prisma/migrations), then pg-boss schema
 $P run --rm --no-deps ops    # configuration check (values withheld)
 $P run --rm --no-deps ops node tooling/scripts/personal-data-admin.ts init-control   # once per new installation
 $P up -d
@@ -144,9 +151,10 @@ Update:
 
 Migration status:
 `$P run --rm migrate node node_modules/prisma/build/index.js migrate status --config prisma.config.ts`.
-The history ends at `202611190084_company_team_project_recovery_window` and
-`202611190085_malware_scan_verdicts`. Never run `migrate dev`, `migrate reset`
-or `db push`.
+At Backend `6a4456d` the reviewed history contains 161 migrations and ends at
+`202612070135_durable_voice_cleanup` (M135); `prisma/migrations` is the
+authoritative inventory and `migrate status` must report no pending or failed
+migration after an update. Never run `migrate dev`, `migrate reset` or `db push`.
 
 ## 4. Private HTTPS certificate and Nginx Proxy Manager
 

@@ -19,7 +19,7 @@ Separate admin audit identity prevents conflating administrators with Planner us
 The owner's undecided commercial strategy supersedes earlier prospective fixed
 Workspace pricing language. Record future compatibility requirements without
 implementing monetization or changing current free functionality. See
-[Platform Admin overview](../../PLATFORM_ADMIN_OVERVIEW.md) for scope and operation.
+Platform Admin overview (historical record, removed 2026-12-15; `git show 6a4456d:PLATFORM_ADMIN_OVERVIEW.md`) for scope and operation.
 
 Owner-requested final verification follow-up: a session creation timestamp alone
 cannot prove MFA when a password sign-in overlaps enrollment. Add nullable,

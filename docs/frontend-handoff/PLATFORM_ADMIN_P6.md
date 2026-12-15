@@ -1,7 +1,7 @@
 # Platform Admin P6 frontend handoff
 
 Backend contracts only. No frontend source or deployment changes. Acceptance:
-[P6 work record](../platform-admin-p6-work-record.md), [ADR 0078](../adr/0078-platform-admin-p6.md).
+P6 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p6-work-record.md`), [ADR 0078](../adr/0078-platform-admin-p6.md).
 The authoritative strict input/output schemas are api-contracts/admin-configuration.ts;
 both OpenAPI artifacts are synchronized. 17 Admin, one authenticated and
 one public operation are added. Existing Client API signatures remain unchanged.

@@ -1,7 +1,7 @@
 # Platform Admin P7 frontend handoff
 
 Backend only; local verification COMPLETE in
-[the work record](../platform-admin-p7-work-record.md). Use the generated
+the work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p7-work-record.md`). Use the generated
 [OpenAPI](openapi.json) and exported Zod schemas as the contract.
 
 All Admin routes below are relative to `/api/v1/admin`. Use the separate Admin

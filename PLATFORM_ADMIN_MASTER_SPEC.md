@@ -14,7 +14,7 @@ Owner diagnostics update, 2026-11-27: Backend Integration Readiness was accepted
 and its 32 approved files published as
 `3b1e19bc59b58e4f60c5cce14749d0091b4c7f6e`, verified on origin/main.
 Registration Diagnostics and System Email Delivery Logs is the authorized final
-backend batch, tracked in [its work record](docs/registration-email-diagnostics-work-record.md)
+backend batch, tracked in its work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/registration-email-diagnostics-work-record.md`)
 and [ADR 0081](docs/adr/0081-registration-email-diagnostics.md). It is COMPLETE -
 LOCAL DEVELOPMENT with final acceptance evidence in that record. Implement only
 missing registration evidence, safe unified mail observations and controlled
@@ -27,17 +27,17 @@ reviewing final evidence, diff and protected-file checks. Its 52 approved files
 were committed/pushed as `9b2d7768265fe6444be17cd4d2695fbaa798237c`, verified on
 origin/main. Final Backend Integration Readiness is authorized: CB-INV-1,
 read-only Admin frontend contract reconciliation, approved missing adapters and
-consolidated handoff/acceptance. [Readiness work record](docs/backend-integration-readiness-work-record.md).
+consolidated handoff/acceptance. Readiness work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/backend-integration-readiness-work-record.md`).
 Readiness commit/push requires separate approval. No frontend changes, deployment,
 E2E or subagents. Prior authorization/status paragraphs are historical.
 
-Owner update, 2026-11-26: P6 is accepted for local development based on its documented final verification. Its 61 approved files were reviewed, committed and pushed as `125cd98d36aacdea15a3ed120a220f86775d5a56`; origin/main was verified. The owner compose and all predecessor migration bytes/checksums were preserved. All P7 Product Analytics implementation and local verification are authorized, including consolidated P0-P7 coverage and backend/frontend handoff documentation. P7 is COMPLETE - LOCAL DEVELOPMENT in [its work record](docs/platform-admin-p7-work-record.md). P7 commit/push, deployment, Guest Access, E2E, subagents, frontend source and additional Client fixes remain excluded. Earlier status and authorization paragraphs are historical.
+Owner update, 2026-11-26: P6 is accepted for local development based on its documented final verification. Its 61 approved files were reviewed, committed and pushed as `125cd98d36aacdea15a3ed120a220f86775d5a56`; origin/main was verified. The owner compose and all predecessor migration bytes/checksums were preserved. All P7 Product Analytics implementation and local verification are authorized, including consolidated P0-P7 coverage and backend/frontend handoff documentation. P7 is COMPLETE - LOCAL DEVELOPMENT in its work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p7-work-record.md`). P7 commit/push, deployment, Guest Access, E2E, subagents, frontend source and additional Client fixes remain excluded. Earlier status and authorization paragraphs are historical.
 
 Owner update, 2026-11-26: P5 is accepted for local development. Its final evidence,
 diff, ADR 0077 and M119–M121/historical migration bytes were verified; P5 alone was
 committed and pushed as `85c78390692e9d5bae108a068f46c4358efb8051`, with remote HEAD
 verified. All remaining P6 implementation and local acceptance are authorized.
-P6 is **COMPLETE — LOCAL DEVELOPMENT** in [its work record](docs/platform-admin-p6-work-record.md):
+P6 is **COMPLETE — LOCAL DEVELOPMENT** in its work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p6-work-record.md`):
 all 1,018 repository tests and 1,362 runnable PostgreSQL tests passed in the final
 complete runs. Migration and quality gates passed; one conditional live-scanner
 case remains skipped. P6 is uncommitted and no deployment readiness is claimed.
@@ -49,7 +49,7 @@ P4 publication was verified on origin/main
 as `13c45246bad4fc817bf96dd8f5023c6cb7e17585`. Plans/Entitlements, Subscriptions and
 Billing are implemented locally with PostgreSQL history, APIs, workers and
 free-by-default enforcement. Mandatory full gates and successful affected reruns
-are recorded in the [P5 work record](docs/platform-admin-p5-work-record.md). P5 commit/push, P6 and
+are recorded in the P5 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p5-work-record.md`). P5 commit/push, P6 and
 deployment remain excluded by the current owner instruction.
 
 Owner update, 2026-11-26: P4 is accepted for local development subject to verification
@@ -65,12 +65,12 @@ intermediate approvals; P4 commit/push, P5 and deployment are not authorized.
 Inbound email replies remain required: implement a provider-independent verified
 adapter boundary and secure processing infrastructure, keeping activation disabled
 until a trusted transport is configured and verified. P4 is COMPLETE for local development, with actual final gates and successful
-affected reruns recorded; owner acceptance/publication remain separate. See [P4 work record](docs/platform-admin-p4-work-record.md). Earlier
+affected reruns recorded; owner acceptance/publication remain separate. See P4 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p4-work-record.md`). Earlier
 authorization/status paragraphs below describe historical checkpoints.
 
-On 2026-11-25 the owner accepted Platform Admin P2 for local development based on its final documented verification, authorized committing and pushing only P2 to origin/main, and authorized local P3 implementation after the successful push. Preserve the owner's compose.yaml. P3 commit/push, P4, frontend work and deployment require separate approval. Earlier authorization paragraphs below are historical. [P2 work record](docs/platform-admin-p2-work-record.md)
+On 2026-11-25 the owner accepted Platform Admin P2 for local development based on its final documented verification, authorized committing and pushing only P2 to origin/main, and authorized local P3 implementation after the successful push. Preserve the owner's compose.yaml. P3 commit/push, P4, frontend work and deployment require separate approval. Earlier authorization paragraphs below are historical. P2 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p2-work-record.md`)
 
-Verified implementation update, 2026-11-25: P2 was pushed as `8bfba88`. P3 is COMPLETE for local development, with 24 Admin operations, eleven additive control tables and the trusted backup/restore operator console. Its full checkpoints and successful affected reruns verify 952 repository tests and 1,272 runnable PostgreSQL tests; code, architecture, contracts and migration gates passed. One conditional live-ClamAV skip and deployment-only gates remain explicit. P3 is uncommitted/unpushed; P4 is NOT STARTED. [P3 work record](docs/platform-admin-p3-work-record.md)
+Verified implementation update, 2026-11-25: P2 was pushed as `8bfba88`. P3 is COMPLETE for local development, with 24 Admin operations, eleven additive control tables and the trusted backup/restore operator console. Its full checkpoints and successful affected reruns verify 952 repository tests and 1,272 runnable PostgreSQL tests; code, architecture, contracts and migration gates passed. One conditional live-ClamAV skip and deployment-only gates remain explicit. P3 is uncommitted/unpushed; P4 is NOT STARTED. P3 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p3-work-record.md`)
 
 Publication authorization update, 2026-11-25: the owner explicitly authorized committing and pushing the existing P3 implementation. Preserve the owner's compose.yaml outside this publication. P4 and deployment remain unauthorized; earlier publication restrictions above describe historical checkpoints.
 
@@ -90,7 +90,7 @@ For this work item, the explicit P1-only instruction overrides the broader
 continuous-phase charter below: do not begin P2–P7, alter frontend code, deploy,
 commit or push. Other owner product decisions below remain intact.
 Implementation and actual gate results are recorded in
-[the P1 work record](docs/platform-admin-p1-work-record.md); this exception alone
+the P1 work record (historical record, removed 2026-12-15; `git show 6a4456d:docs/platform-admin-p1-work-record.md`); this exception alone
 does not establish completion or acceptance.
 
 Local verification update, 2026-11-24: Platform Admin P1 is complete for local
@@ -450,7 +450,7 @@ Owner-approved final diagnostics extension (2026-11-27, ADR 0081):
 
 ## E. Current P1 gap closure — **immediate priority**
 
-Start here. Read `docs/platform-admin-p1-work-record.md` from the repo and verify against source, not just this copied status.
+Historical (P1 closed). Current Platform Admin state: `PLANEXA_MASTER_STATE.md`. The P1 work record is a historical record (`git show 6a4456d:docs/platform-admin-p1-work-record.md`); verify against source, not copied status.
 
 Reported incomplete work:
 
@@ -501,7 +501,7 @@ If a phase has production-only features impossible to simulate locally (for exam
 
 ## G. Implementation progress record — keep current
 
-Create and maintain `docs/platform-admin-implementation-progress.md` in the repo. At each significant checkpoint append:
+Record progress in the Platform Admin section of `PLANEXA_MASTER_STATE.md` (single authoritative project state; do not create separate progress or overview files). At each significant checkpoint record:
 
 - date/time, phase/module, done vs pending,
 - exact files/migrations/contracts touched,
@@ -510,7 +510,7 @@ Create and maintain `docs/platform-admin-implementation-progress.md` in the repo
 - next specific safe action,
 - Git state and outstanding commit approvals.
 
-Also update `PLATFORM_ADMIN_OVERVIEW.md` and this document's `Status baseline` when actual code status changes. Keep decision history and superseded choices transparent.
+Also update this document's `Status baseline` when actual code status changes (the former `PLATFORM_ADMIN_OVERVIEW.md` and progress log are historical records at `6a4456d`). Keep decision history and superseded choices transparent.
 
 ### G1. Decisions already settled: do not re-ask
 
@@ -546,7 +546,7 @@ Where two approved rules apparently conflict, select the narrower interpretation
 
 ## H. Copy/paste invocation prompt for Codex
 
-> Read `PLATFORM_ADMIN_MASTER_SPEC.md`, `AGENTS.md`, `PLATFORM_ADMIN_OVERVIEW.md`, `docs/platform-admin-p1-work-record.md`, relevant ADRs and the actual source. Treat the master spec as the approved product decision register and the repository as the technical source of truth. Start from the current **uncommitted partial P1** implementation, finish P1, then continue through P2, P3, P4, P5, P6 and P7 sequentially without requiring a fresh phase prompt. Enforce all security and domain invariants. Work backend-only, no subagents, no E2E, no invented data, no destructive migrations, no production deployment. **Do not commit or push P1+ without my explicit permission**, and preserve my `compose.yaml` changes. Run appropriate quality gates, maintain `docs/platform-admin-implementation-progress.md`, and provide truthful phase acceptance evidence. If blocked, complete independent safe work and describe the narrow blocker; do not silently mark incomplete work complete or ask me to repeat already settled decisions.
+> Read `PLATFORM_ADMIN_MASTER_SPEC.md`, `AGENTS.md`, `PLANEXA_MASTER_STATE.md`, relevant ADRs and the actual source. Treat the master spec as the approved product decision register and the repository as the technical source of truth. Start from the current **uncommitted partial P1** implementation, finish P1, then continue through P2, P3, P4, P5, P6 and P7 sequentially without requiring a fresh phase prompt. Enforce all security and domain invariants. Work backend-only, no subagents, no E2E, no invented data, no destructive migrations, no production deployment. **Do not commit or push P1+ without my explicit permission**, and preserve my `compose.yaml` changes. Run appropriate quality gates, keep `PLANEXA_MASTER_STATE.md` current, and provide truthful phase acceptance evidence. If blocked, complete independent safe work and describe the narrow blocker; do not silently mark incomplete work complete or ask me to repeat already settled decisions.
 
 ---
 

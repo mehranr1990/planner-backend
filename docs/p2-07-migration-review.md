@@ -125,6 +125,6 @@ suffixes while retaining exact columns, targets and actions.
 
 Commands: `pnpm db:migrations:check` PASS after updating that historical timing
 expectation; `pnpm quality` executed once with affected test reruns documented in
-[the implementation report](p2-07-report.md). No historical SQL bytes changed.
+the implementation report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p2-07-report.md`). No historical SQL bytes changed.
 No production database was accessed or modified. Production-sized DDL timings,
 Docker release and actual off-host restore remain NOT RUN release gates.

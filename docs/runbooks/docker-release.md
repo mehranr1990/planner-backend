@@ -1,8 +1,11 @@
-# Mandatory future Docker deployment gate — DEFERRED
+# Mandatory Docker deployment release gate — not recorded as passed
 
-Docker files are portable deployment preparation, not a requirement to develop
-or complete the approved local Phase 0 scope. No Docker commands were run for this implementation.
-Do not interpret static source review or passing local tests as Docker evidence.
+Status (2026-12-16): the owner operates a Docker Compose deployment
+([deployment guide](../deployment/docker-deployment.md)), but none of the checks
+below has been recorded as passed in this repository, and the currently served
+revision is unknown ([PLANEXA_MASTER_STATE.md](../../PLANEXA_MASTER_STATE.md) §4).
+Treat every item as open until an operator records evidence. Do not interpret
+static source review or passing local tests as Docker evidence.
 
 Before Docker release, an operator must verify the following on the chosen host:
 

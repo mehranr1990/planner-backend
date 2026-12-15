@@ -152,7 +152,7 @@ A batch is done only when every acceptance criterion in `PHASE_0_1_IMPLEMENTATIO
 
 ## 13. Session continuity
 
-When the context is long or a session is ending, produce a compact handoff recording:
+When the context is long or a session is ending, record a compact handoff in the relevant section of `PLANEXA_MASTER_STATE.md` (not in a new standalone handoff file), covering:
 
 - approved current phase/batch and completed batches;
 - files and migrations touched, including uncommitted state;
@@ -236,3 +236,17 @@ Reuse verified results while their inputs remain unchanged. Regenerate OpenAPI a
 Prisma artifacts only when their inputs change. Avoid repeated repository scans,
 unchanged document reads and duplicate work. Keep terminal output and progress
 documentation concise. Do not use subagents or write E2E tests.
+
+## 17. Project state and documentation (owner instruction, 2026-12-15)
+
+- `PLANEXA_MASTER_STATE.md` (this repository root) is the single authoritative state of the Backend,
+  Client and Super Admin repositories. New sessions read, in order: this file, `README.md`,
+  `PLANEXA_MASTER_STATE.md`, then only the canonical technical reference for the assigned task
+  (binding documents in section 1, the relevant ADR, contract, runbook or migration review).
+- Do not create standalone session handoffs, progress logs, status overviews or completion reports.
+  Report a batch in the response (section 11 fields) and update the relevant master-state sections.
+  Keep durable technical artifacts where they belong: ADRs, contracts, migration reviews,
+  traceability, runbooks, compatibility baselines and machine-readable evidence.
+- Superseded reports removed on 2026-12-15 remain retrievable with `git show 6a4456d:<path>`.
+- Regenerate `docs/planexa-operation-inventory.json` with `node tooling/scripts/planexa-inventory.mjs`
+  when the contract, Client adapters or recorded evidence change.

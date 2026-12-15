@@ -60,11 +60,11 @@ Final local status: **A01–A08 and R01–R11 VERIFIED/PASS**. D01–D08 remain
 - R09–R10: unchanged actor/IP budgets, bounded snapshots/pages and idle polls,
   HTTP Retry-After; 48 requests/three devices/limit seven, 30 HTTP 200 and 18 HTTP
   429, zero unexpected errors. Exact measured latencies are in
-  [the completion report](p5-06-report.md). Clients use bounded retry/backoff and
+  the completion report (historical record, removed 2026-12-15; `git show 6a4456d:docs/p5-06-report.md`). Clients use bounded retry/backoff and
   incremental changes after bootstrap, as documented in
   [the recovery contract](p5-06-contract.md).
 
-The [Phase 5 local acceptance summary](phase-5-local-acceptance.md) records the
+The Phase 5 local acceptance summary (historical record, removed 2026-12-15; `git show 6a4456d:docs/phase-5-local-acceptance.md`) records the
 remaining operational gates. Synthetic local measurements establish no production
 capacity, availability, RPO/RTO or operational approval. No deployment, Shared
 activation, realtime transport or Phase 6 implementation is authorized.
