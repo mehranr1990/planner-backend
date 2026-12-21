@@ -36,6 +36,12 @@ export const ConversationCreateSchema = z.discriminatedUnion('kind', [
       title: label,
       sourceId: id,
       participants: users,
+      /** Workspace roster actor ids (BE-04); resolved and validated server-side. Combined with participants: at most 49. */
+      participantActorIds: z
+        .array(id)
+        .max(49)
+        .refine((v) => new Set(v).size === v.length)
+        .optional(),
     }),
   ),
 ]);
@@ -48,10 +54,14 @@ export const ConversationListQuerySchema = ConversationPageQuerySchema.extend({
   archived: z.enum(['true', 'false']).optional(),
 });
 export const ConversationRenameSchema = z.strictObject({ title: label });
-export const ConversationInvitationInputSchema = z.strictObject({
-  id,
-  userId: id,
-});
+/** Exactly one recipient selector: account userId (existing) or workspace roster actorId (BE-04, channels only). */
+export const ConversationInvitationInputSchema = z
+  .strictObject({
+    id,
+    userId: id.optional(),
+    actorId: id.optional(),
+  })
+  .refine((v) => (v.userId === undefined) !== (v.actorId === undefined));
 export const ConversationRoleInputSchema = z.strictObject({
   role: z.enum(['ADMIN', 'MEMBER']),
 });

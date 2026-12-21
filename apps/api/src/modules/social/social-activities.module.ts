@@ -19,6 +19,7 @@ import { SocialExpensesService } from './application/expenses.service.js';
 import {
   SocialActivitiesController,
   SocialNoticesController,
+  SocialFormerLedgersController,
   SocialGroupLedgerController,
   SocialActivityLedgerController,
 } from './http/activities.controller.js';
@@ -88,6 +89,7 @@ export class SocialActivitiesModule implements OnModuleInit {
       controllers: [
         SocialActivitiesController,
         SocialNoticesController,
+        SocialFormerLedgersController,
         SocialGroupLedgerController,
         SocialActivityLedgerController,
         SocialAssetsController,

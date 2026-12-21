@@ -10,6 +10,7 @@ import { SocialGuard, SocialController } from './http/social.controller.js';
 import {
   SocialGroupsController,
   SocialGroupInvitationsController,
+  SocialOwnJoinRequestsController,
 } from './http/groups.controller.js';
 import { SocialData } from './public/personal-data.js';
 import { SocialDataOwner } from './application/social-data.js';
@@ -28,6 +29,7 @@ import { SocialLifecycle } from './application/social-lifecycle.js';
     SocialController,
     SocialGroupsController,
     SocialGroupInvitationsController,
+    SocialOwnJoinRequestsController,
   ],
   exports: [
     SocialContext,

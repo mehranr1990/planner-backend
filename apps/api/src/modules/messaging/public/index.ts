@@ -11,3 +11,4 @@ export {
   ConversationSources,
   ConversationSourceGuard,
 } from '../application/conversation-sources.js';
+export { conversationRecoveryTitles } from './recovery-title.js';

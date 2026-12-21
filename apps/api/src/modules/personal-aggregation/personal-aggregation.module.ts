@@ -49,6 +49,24 @@ export class PersonalAggregationController {
     return this.aggregation.read(actor, q);
   }
 }
+/** BE-05: newest-first Notification Center over the unified authorized sources. */
+@Controller('me/notification-center')
+@UseGuards(VerifiedSessionGuard)
+export class NotificationCenterController {
+  constructor(
+    @Inject(PersonalAggregation)
+    private readonly aggregation: PersonalAggregation,
+  ) {}
+  @Get() async read(
+    @CurrentActor() actor: RequestActor,
+    @Query(new ZodValidationPipe(c.NotificationCenterQuerySchema))
+    q: c.NotificationCenterQuery,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.aggregation.notificationCenter(actor, q);
+  }
+}
 @Controller('me/calendar')
 @UseGuards(VerifiedSessionGuard)
 export class PersonalCalendarAggregationController {
@@ -83,6 +101,7 @@ export class PersonalAggregationModule {
       controllers: [
         PersonalAggregationController,
         PersonalCalendarAggregationController,
+        NotificationCenterController,
       ],
     };
   }

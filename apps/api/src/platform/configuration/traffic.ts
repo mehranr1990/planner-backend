@@ -29,6 +29,8 @@ export function trafficBinding(
     'social-assets': 'social',
     'social-goals': 'social',
     'social-group-invitations': 'social',
+    'social-group-join-requests': 'social',
+    'social-former-ledgers': 'social',
     'social-groups': 'social',
     'social-loans': 'social',
     'social-lost-found': 'social',

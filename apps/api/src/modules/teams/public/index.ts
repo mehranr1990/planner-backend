@@ -15,3 +15,4 @@ export { TeamCompanyAssociations } from '../application/team-company-association
 export { TeamCustodyGraph } from '../application/teams-custody-graph.js';
 
 export { TeamPersonalAggregation } from './personal-aggregation.js';
+export { teamRecoveryTitles } from './recovery-title.js';

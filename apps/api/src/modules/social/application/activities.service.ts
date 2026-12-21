@@ -14,6 +14,7 @@ import type { RequestActor } from '../../../platform/auth/request-actor.js';
 import { DmContacts, MessagingService } from '../../messaging/public/index.js';
 import { socialHash, socialKey, socialRevision } from './social-context.js';
 import type { Tx } from './social-context.js';
+import { changeLedgerCurrency, ledgerHasActivity } from './ledger-currency.js';
 import { ActivityRuntime } from './activity-runtime.js';
 import type {
   ActivityAccess,
@@ -196,6 +197,11 @@ export class SocialActivitiesService {
       location: act.location,
       conversationId: act.conversationId,
       conversationManaged: act.conversationManaged,
+      ledgerCurrency: act.ledgerCurrency,
+      ledgerLocked: await ledgerHasActivity(tx, {
+        kind: 'ACTIVITY',
+        id: act.id,
+      }),
       successorParticipantId: act.successorParticipantId,
       orphanedAt: iso(act.orphanedAt),
       deletedAt: iso(act.deletedAt),
@@ -491,6 +497,7 @@ export class SocialActivitiesService {
               startsAt: new Date(body.startsAt),
               endsAt: new Date(body.endsAt),
               capacity: body.capacity ?? null,
+              ledgerCurrency: body.ledgerCurrency ?? null,
               createdByUserId: actor.userId,
               creationKeyHash: keyHash,
               creationFingerprint: socialHash(body),
@@ -670,6 +677,13 @@ export class SocialActivitiesService {
                 },
               });
           }
+          // BE-18: a pre-activity currency change; refused once any expense or settlement exists.
+          if (body.ledgerCurrency !== undefined)
+            await changeLedgerCurrency(
+              tx,
+              { kind: 'ACTIVITY', id },
+              body.ledgerCurrency,
+            );
           const updated = await tx.socialActivity.update({
             where: { id },
             data: {

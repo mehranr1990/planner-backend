@@ -48,6 +48,8 @@ import { testApplication } from '../support/application.js';
 import { migrationSandbox } from '../../../../tooling/testing/migration-sandbox.js';
 import { isolatedTestDatabaseUrl } from '../../../../tooling/testing/test-database.js';
 import * as c from '@mehran/api-contracts';
+import { DeferredFileDeletion } from '../../src/platform/storage/public/index.js';
+import { RecoverableItemsService } from '../../src/modules/client-center/recoverable-items.service.js';
 type Person = { actor: RequestActor; cookie: string };
 describe('P2-07 authorized Project content and consistent views', () => {
   let sandbox: Awaited<ReturnType<typeof migrationSandbox>>,
@@ -599,6 +601,108 @@ describe('P2-07 authorized Project content and consistent views', () => {
       files.download(member.actor, p.id, v.id, target),
     ).rejects.toThrow();
   });
+  it('BE-07: an accepted file delete is immediate and durable, undoable until the server deadline, then finalized by the worker', async () => {
+    const p = await project(),
+      t = await task(p.id),
+      target = { kind: 'TASK' as const, id: t.id };
+    await join(p.id);
+    const upload = async () => {
+      const v = await files.initiate(
+        member.actor,
+        p.id,
+        {
+          id: randomUUID(),
+          target,
+          filename: 'undo.txt',
+          mimeType: 'text/plain',
+          expectedSize: 5,
+        },
+        randomUUID(),
+      );
+      return files.complete(
+        member.actor,
+        p.id,
+        v.id,
+        target,
+        Readable.from(['hello']),
+        '5',
+      );
+    };
+    const first = await upload();
+    const deleted = await files.delete(
+      owner.actor,
+      p.id,
+      first.id,
+      target,
+      first.revision,
+    );
+    expect(deleted).toMatchObject({ status: 'DELETED' });
+    expect(deleted.undoUntil).not.toBeNull();
+    // Immediately denied everywhere, bytes still retained inside the window (even if the worker runs).
+    await expect(
+      files.download(member.actor, p.id, first.id, target),
+    ).rejects.toThrow();
+    await app.get(DeferredFileDeletion).consume();
+    expect(
+      (await db.storedFile.findUniqueOrThrow({ where: { id: first.id } }))
+        .purgedAt,
+    ).toBeNull();
+    // Authority, stale revisions and cross-project requests never undo.
+    await expect(
+      files.undoDelete(
+        outsider.actor,
+        p.id,
+        first.id,
+        target,
+        deleted.revision,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      files.undoDelete(
+        owner.actor,
+        p.id,
+        first.id,
+        target,
+        deleted.revision - 1,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    const undone = await files.undoDelete(
+      owner.actor,
+      p.id,
+      first.id,
+      target,
+      deleted.revision,
+    );
+    expect(undone).toMatchObject({ status: 'READY', undoUntil: null });
+    const dl = await files.download(member.actor, p.id, first.id, target);
+    let text = '';
+    for await (const b of dl.stream) text += b.toString();
+    expect(text).toBe('hello');
+    // Delete again; once the deadline passes Undo is refused and the worker finishes the delete.
+    const again = await files.delete(
+      owner.actor,
+      p.id,
+      first.id,
+      target,
+      undone.revision,
+    );
+    await db.storedFile.update({
+      where: { id: first.id },
+      data: { undoUntil: new Date(Date.now() - 1000) },
+    });
+    await expect(
+      files.undoDelete(owner.actor, p.id, first.id, target, again.revision),
+    ).rejects.toMatchObject({ status: 409 });
+    await app.get(DeferredFileDeletion).consume();
+    const final = await db.storedFile.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    expect(final).toMatchObject({ status: 'DELETED' });
+    expect(final.purgedAt).not.toBeNull();
+    await expect(
+      files.undoDelete(owner.actor, p.id, first.id, target, again.revision),
+    ).rejects.toMatchObject({ status: 409 });
+  });
   it('P2 gap retains task comments and private file bytes after tombstoning while denying stale source downloads', async () => {
     const p = await project(),
       t = await task(p.id),
@@ -971,6 +1075,24 @@ describe('P2-07 authorized Project content and consistent views', () => {
       'synthetic-p207-password-123!',
     );
     const status = await cleanup.lifecycle.status(owner.actor, p.id);
+    // BE-01: the custodian's durable directory lists it with the server deadline; nobody else sees it.
+    const directory = app.get(RecoverableItemsService);
+    const mine = (who: Person) =>
+      directory
+        .list(who.actor, { limit: 100 })
+        .then((r) => r.items.filter((i) => i.id === p.id));
+    expect(await mine(owner)).toEqual([
+      {
+        kind: 'PROJECT',
+        id: p.id,
+        title: 'P207',
+        state: 'CLOSING_GRACE',
+        recoveryDeadline: status.recoveryDeadline,
+        generation: status.generation,
+        revision: status.revision,
+      },
+    ]);
+    expect(await mine(outsider)).toEqual([]);
     await expect(
       cleanup.lifecycle.issueProof(
         outsider.actor,
@@ -1006,6 +1128,15 @@ describe('P2-07 authorized Project content and consistent views', () => {
     expect((await projects.source(owner.actor, p.id, 'TASK', t.id)).id).toBe(
       t.id,
     );
+    expect(await mine(owner)).toEqual([]);
+    // An expired window is absent from the directory (no recovery is offered).
+    const lapsed = await project();
+    await expire(lapsed.id);
+    expect(
+      (await directory.list(owner.actor, { limit: 100 })).items.some(
+        (i) => i.id === lapsed.id,
+      ),
+    ).toBe(false);
     expect(
       (await db.contextAccess.findUniqueOrThrow({ where: { id: seat.id } }))
         .generation,

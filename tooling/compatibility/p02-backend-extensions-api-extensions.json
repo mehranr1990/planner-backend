@@ -1,0 +1,212 @@
+{
+  "get /api/v1/teams/{id}/files response 200": {
+    "previous": [
+      "c3fa7c11504af0a712d761505d89b12b012d0e70013e4881c68580a4acf10d5c"
+    ],
+    "approved": "0bb146c03f3e57d8d301fc150d0396965be6bdd181fa1e077bd28b70daacdffd"
+  },
+  "post /api/v1/teams/{id}/files response 201": {
+    "previous": [
+      "8188fa58c73c0ca1d3b261ea9b98049e90a622ad3570fa17fc7fd343ca01e6d6"
+    ],
+    "approved": "d284179a6a4eb1ba6479e0d6860284078b2d316f2857b88c50b407de5d0f1195"
+  },
+  "get /api/v1/teams/{id}/files/{fileId} response 200": {
+    "previous": [
+      "8188fa58c73c0ca1d3b261ea9b98049e90a622ad3570fa17fc7fd343ca01e6d6"
+    ],
+    "approved": "d284179a6a4eb1ba6479e0d6860284078b2d316f2857b88c50b407de5d0f1195"
+  },
+  "patch /api/v1/teams/{id}/files/{fileId} response 200": {
+    "previous": [
+      "8188fa58c73c0ca1d3b261ea9b98049e90a622ad3570fa17fc7fd343ca01e6d6"
+    ],
+    "approved": "d284179a6a4eb1ba6479e0d6860284078b2d316f2857b88c50b407de5d0f1195"
+  },
+  "post /api/v1/teams/{id}/files/{fileId}/remove response 200": {
+    "previous": [
+      "8188fa58c73c0ca1d3b261ea9b98049e90a622ad3570fa17fc7fd343ca01e6d6"
+    ],
+    "approved": "d284179a6a4eb1ba6479e0d6860284078b2d316f2857b88c50b407de5d0f1195"
+  },
+  "post /api/v1/conversations/{id}/invitations request": {
+    "previous": [
+      "d48b7b73a8c4c790458c0624895a30f26eb9cb9cb4e50014bd8cbc0c27ddf4a4"
+    ],
+    "approved": "3803e580c62da9a3c0a1ebc5ad095c9b998ce091d49423725d36f5d45a6dc1c4"
+  },
+  "post /api/v1/conversations request": {
+    "previous": [
+      "8df24d698af140017314e3b0b38c2cb9fdff17ec4fb9aa44306b06810aeb17f8"
+    ],
+    "approved": "3a4b1f942bb6537a41469614f092961510a569f093d36750eba9f5c34299e7cc"
+  },
+  "post /api/v1/social-groups request": {
+    "previous": [
+      "33db7b720aea2487e05696a03329e961a06d1fbe4c5e11069fa91cf3d4137bd0"
+    ],
+    "approved": "f13643689fa13cedce2840591bfece91281fe9e22cf3263b87af10a2841e0742"
+  },
+  "post /api/v1/social-groups response 201": {
+    "previous": [
+      "67e487b034189a4e1d8ed7ad410117b11a46f7f2d81eaf3c0809bb5fccc6ad29"
+    ],
+    "approved": "81761a9a0372ebd1f0e98d905d7f9761c3f53f19d881ab57a9b6e8d6bc63af43"
+  },
+  "get /api/v1/social-groups response 200": {
+    "previous": [
+      "f0354edbfb68918d637ea160290ceb5f4c56a05d7c63642e5137deb5c975985c"
+    ],
+    "approved": "53c28d6b26110ae55d21229bc9156121245b7031f84e2042050d1705b24d976a"
+  },
+  "get /api/v1/social-groups/{id} response 200": {
+    "previous": [
+      "67e487b034189a4e1d8ed7ad410117b11a46f7f2d81eaf3c0809bb5fccc6ad29"
+    ],
+    "approved": "81761a9a0372ebd1f0e98d905d7f9761c3f53f19d881ab57a9b6e8d6bc63af43"
+  },
+  "patch /api/v1/social-groups/{id} request": {
+    "previous": [
+      "b5b7ac6b07abd4ac616e531f11d0c2addd4cbd834d8356b46d4ea29d52e78d9d"
+    ],
+    "approved": "6aa5022ec0eb8c732509d48911846d9f96b7a749ec0ffb3507a410e3ea025cc8"
+  },
+  "patch /api/v1/social-groups/{id} response 200": {
+    "previous": [
+      "67e487b034189a4e1d8ed7ad410117b11a46f7f2d81eaf3c0809bb5fccc6ad29"
+    ],
+    "approved": "81761a9a0372ebd1f0e98d905d7f9761c3f53f19d881ab57a9b6e8d6bc63af43"
+  },
+  "post /api/v1/social-activities request": {
+    "previous": [
+      "9457b8dcc95dd7615a191e60e1fbda85fd360bbd2bf3ef121a48c23da0f786fd"
+    ],
+    "approved": "d7e6a1521a3163b6057f81dbbea268819c1b4cbaf356b0216bbc364f94e5b8fc"
+  },
+  "post /api/v1/social-activities response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "get /api/v1/social-activities/{id} response 200": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "patch /api/v1/social-activities/{id} request": {
+    "previous": [
+      "4fb46b082a38391dd4c925b58a7fad73bf0efa3aed41fe80592ba9feae9ad70d"
+    ],
+    "approved": "878cbcc99c65122847a24fb06d14db7c5c795f61d33a8e055ed4198b29e9040f"
+  },
+  "patch /api/v1/social-activities/{id} response 200": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "delete /api/v1/social-activities/{id} response 200": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/lifecycle/{action} response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/join response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/rsvp response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/leave response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "put /api/v1/social-activities/{id}/conversation response 200": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/restore response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/succession response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/succession/{action} response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/social-activities/{id}/conversation/open response 201": {
+    "previous": [
+      "d6b400b4c24247483575cdf29762cf08d126681daf1ef9ee84cb119f27ee7b4f"
+    ],
+    "approved": "f25c9aff0591e162d53c746465f02f33d4edee63fd06f5976146a86a54389cab"
+  },
+  "post /api/v1/projects/{projectId}/exports response 200": {
+    "previous": [
+      "8a65621b9c406e1b1ee6d2d62c78ff2cf1bc3f3639b0a33c237ebb6f9cb69870"
+    ],
+    "approved": "63cfa2995357889c316977149ccefcde66cb56b579cd04cfe4327a48c912ba33"
+  },
+  "post /api/v1/projects/{projectId}/files response 200": {
+    "previous": [
+      "0bcd2cb041b86036c83516a626591d20c42bae2261e80b17d07a7df659c0679e"
+    ],
+    "approved": "37129331b0264249e7dbc3290eb1abea3d9e98986b805569ff4b5cfb9258d813"
+  },
+  "get /api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files response 200": {
+    "previous": [
+      "e8801600c3051689571e976e0d1a0d576ca03f4a631f242173453f7843e6ae6c"
+    ],
+    "approved": "cba4ac887adf4620be7ab53e5876dcb8d1cbdb86cd55d5dc3371b38dc9560d04"
+  },
+  "get /api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId} response 200": {
+    "previous": [
+      "0bcd2cb041b86036c83516a626591d20c42bae2261e80b17d07a7df659c0679e"
+    ],
+    "approved": "37129331b0264249e7dbc3290eb1abea3d9e98986b805569ff4b5cfb9258d813"
+  },
+  "delete /api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId} response 200": {
+    "previous": [
+      "0bcd2cb041b86036c83516a626591d20c42bae2261e80b17d07a7df659c0679e"
+    ],
+    "approved": "37129331b0264249e7dbc3290eb1abea3d9e98986b805569ff4b5cfb9258d813"
+  },
+  "post /api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId}/complete response 200": {
+    "previous": [
+      "0bcd2cb041b86036c83516a626591d20c42bae2261e80b17d07a7df659c0679e"
+    ],
+    "approved": "37129331b0264249e7dbc3290eb1abea3d9e98986b805569ff4b5cfb9258d813"
+  },
+  "post /api/v1/projects/{projectId}/files/{fileId}/versions response 201": {
+    "previous": [
+      "0bcd2cb041b86036c83516a626591d20c42bae2261e80b17d07a7df659c0679e"
+    ],
+    "approved": "37129331b0264249e7dbc3290eb1abea3d9e98986b805569ff4b5cfb9258d813"
+  }
+}

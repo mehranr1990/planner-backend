@@ -42,6 +42,7 @@ import {
   CompanyKnowledgeFilesService,
   CompanyReportsService,
 } from '../../src/modules/companies/public/index.js';
+import { companyInvitationDisplay } from '../../src/modules/companies/public/invitation-display.js';
 import { SharedControl } from '../../src/platform/storage/shared-control.js';
 import { testApplication } from '../support/application.js';
 import { migrationSandbox } from '../../../../tooling/testing/migration-sandbox.js';
@@ -501,6 +502,24 @@ describe('P4-05 Company knowledge, reports and privacy', () => {
       randomUUID(),
     );
     const pending = await access.pending(next.actor, { limit: 100 });
+    // BE-03: the controller supplies the display projection; only the intended recipient sees it.
+    const named = await access.pending(
+      next.actor,
+      { limit: 100 },
+      companyInvitationDisplay,
+    );
+    const namedRow = named.items.find((r) => r.id === offer.invitation.id);
+    expect(namedRow?.notification?.targetDisplayName).toBe(f.co.title);
+    expect(namedRow?.notification).toMatchObject({ role: 'MEMBER' });
+    expect(
+      (
+        await access.pending(
+          outsider.actor,
+          { limit: 100 },
+          companyInvitationDisplay,
+        )
+      ).items.some((r) => r.id === offer.invitation.id),
+    ).toBe(false);
     expect(pending.items).toContainEqual(
       expect.objectContaining({
         id: offer.invitation.id,

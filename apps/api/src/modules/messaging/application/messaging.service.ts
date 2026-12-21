@@ -822,7 +822,7 @@ export class MessagingService {
   }
   private async issue(
     s: Operation,
-    input: z.infer<typeof c.ConversationInvitationInputSchema>,
+    input: { id: string; userId: string },
     key: string,
   ) {
     const admin = await this.administer(s);
@@ -994,7 +994,20 @@ export class MessagingService {
       );
     const insert = async (s: Operation) => {
       await this.admit(s, s.proof!, 'ADMIN');
-      for (const userId of body.participants)
+      const users = [...body.participants];
+      // BE-04: roster actor ids resolve inside the conversation space; unknown or inactive actors are 404.
+      if ('participantActorIds' in body)
+        for (const actorId of body.participantActorIds ?? []) {
+          const userId = await this.authority.user(
+            s.tx,
+            s.conv.spaceId,
+            actorId,
+          );
+          if (userId === actor.userId) throw new BadRequestException();
+          if (!users.includes(userId)) users.push(userId);
+        }
+      if (users.length > 49) throw new BadRequestException();
+      for (const userId of users)
         await this.issue(
           s,
           { id: randomUUID(), userId },
@@ -1052,10 +1065,14 @@ export class MessagingService {
       return this.get(actor, body.id);
     }
     const spaceId = await this.kernel.custodySpace(body.sourceId);
+    const rosterHints = await this.authority.spaceHints(
+      spaceId,
+      body.participantActorIds ?? [],
+    );
     return this.collaboration.signed(
       actor,
       body.sourceId,
-      body.participants,
+      [...body.participants, ...rosterHints],
       'messaging.conversation.create',
       body.id,
       async (tx, now, locked, begin) => {
@@ -1292,7 +1309,7 @@ export class MessagingService {
       });
     });
   }
-  invite(
+  async invite(
     actor: RequestActor,
     id: string,
     revision: number,
@@ -1301,34 +1318,59 @@ export class MessagingService {
   ) {
     const body = c.ConversationInvitationInputSchema.parse(input);
     keyHash(key);
-    return this.operation(
-      actor,
-      id,
-      'messaging.invitation.create',
-      async (s) => {
-        await this.administer(s);
-        const old = await s.tx.conversationInvitation.findUnique({
-          where: {
-            conversationId_inviterActorId_keyHash: {
-              conversationId: id,
-              inviterActorId: s.proof!.actorId,
-              keyHash: keyHash(key),
+    return this.rosterRecipient(id, body.actorId).then((hint) =>
+      this.operation(
+        actor,
+        id,
+        'messaging.invitation.create',
+        async (s) => {
+          await this.administer(s);
+          const recipient = await this.recipientUser(s, body);
+          const old = await s.tx.conversationInvitation.findUnique({
+            where: {
+              conversationId_inviterActorId_keyHash: {
+                conversationId: id,
+                inviterActorId: s.proof!.actorId,
+                keyHash: keyHash(key),
+              },
             },
-          },
-        });
-        if (!old) match(revision, s.conv.revision);
-        const row = await this.issue(s, body, key!);
-        if (!old) {
-          await s.tx.conversation.update({
-            where: { id },
-            data: { revision: { increment: 1 } },
           });
-          await this.effect(s, 'messaging.invitation.create', row.id);
-        }
-        return this.invitationView(s.tx, s.conv, row);
-      },
-      [body.userId],
+          if (!old) match(revision, s.conv.revision);
+          const row = await this.issue(
+            s,
+            { id: body.id, userId: recipient },
+            key!,
+          );
+          if (!old) {
+            await s.tx.conversation.update({
+              where: { id },
+              data: { revision: { increment: 1 } },
+            });
+            await this.effect(s, 'messaging.invitation.create', row.id);
+          }
+          return this.invitationView(s.tx, s.conv, row);
+        },
+        body.userId ? [body.userId] : hint,
+      ),
     );
+  }
+  /** Lock hints only for a roster actor id; authorization is re-derived inside the fenced operation. */
+  private async rosterRecipient(conversationId: string, actorId?: string) {
+    if (!actorId) return [];
+    const conv = await this.db.client.conversation.findUnique({
+      where: { id: conversationId },
+      select: { spaceId: true },
+    });
+    return conv ? this.authority.spaceHints(conv.spaceId, [actorId]) : [];
+  }
+  /** BE-04: a roster actor id is accepted only for sourced channels, inside the conversation space. */
+  private async recipientUser(
+    s: Operation,
+    body: z.infer<typeof c.ConversationInvitationInputSchema>,
+  ) {
+    if (body.userId) return body.userId;
+    if (independent(s.conv.kind)) throw new BadRequestException();
+    return this.authority.user(s.tx, s.conv.spaceId, body.actorId!);
   }
   /** Durable recipient materialization and preference-aware post-commit email. */
   async consumeEmailInvitations() {

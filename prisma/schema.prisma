@@ -476,6 +476,8 @@ model StoredFile {
   updatedAt                       DateTime         @updatedAt @db.Timestamptz(3)
   completedAt                     DateTime?        @db.Timestamptz(3)
   deletedAt                       DateTime?        @db.Timestamptz(3)
+  /// BE-07: server-authoritative Undo deadline of an accepted ordinary file delete; bytes are purged only after it.
+  undoUntil                       DateTime?        @db.Timestamptz(3)
   purgedAt                        DateTime?        @db.Timestamptz(3)
   scopeId                         String?          @db.Uuid
   createdByActorId                String?          @db.Uuid
@@ -6387,6 +6389,8 @@ model SocialGroup {
   description String? @db.VarChar(4000)
   publicSummary String @default("") @db.VarChar(500)
   discoverable Boolean @default(false)
+  /// BE-18: one supported currency per ledger; null until chosen or fixed by the first expense/settlement.
+  ledgerCurrency String? @db.VarChar(3)
   revision Int @default(1)
   /// ADR 0067: reserved/bound primary Messaging conversation (no cross-module FK).
   conversationId String? @unique @db.Uuid
@@ -6421,6 +6425,7 @@ model SocialJoinRequest {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   group SocialGroup @relation(fields:[groupId],references:[id],onDelete:Cascade,onUpdate:NoAction)
   requester User @relation(fields:[requesterUserId],references:[id],onDelete:Cascade,onUpdate:NoAction)
+  @@index([requesterUserId,id],map:"SocialJoinRequest_requester_idx")
   @@index([groupId,state,id])
   @@index([requesterUserId,id])
 }
@@ -7354,6 +7359,8 @@ model SocialActivity {
   state String @default("PLANNED") @db.VarChar(10)
   conversationId String? @db.Uuid
   conversationManaged Boolean @default(false)
+  /// BE-18: one supported currency per ledger; null until chosen or fixed by the first expense/settlement.
+  ledgerCurrency String? @db.VarChar(3)
   successorParticipantId String? @db.Uuid
   orphanedAt DateTime? @db.Timestamptz(3)
   stateBeforeDelete String? @db.VarChar(10)
@@ -7561,6 +7568,7 @@ model SocialExpenseRevision {
   proposer User? @relation("SocialExpenseRevision_proposer",fields:[proposedByUserId],references:[id],onDelete:SetNull,onUpdate:NoAction)
   decider User? @relation("SocialExpenseRevision_decider",fields:[decidedByUserId],references:[id],onDelete:SetNull,onUpdate:NoAction)
   shares SocialExpenseShare[]
+  @@index([payerUserId],map:"SocialExpenseRevision_payer_idx")
   @@unique([expenseId,number])
   @@unique([expenseId,id])
 }
@@ -7597,6 +7605,8 @@ model SocialSettlement {
   activity SocialActivity? @relation(fields:[activityId],references:[id],onDelete:Cascade,onUpdate:NoAction)
   payer User? @relation("SocialSettlement_payer",fields:[payerUserId],references:[id],onDelete:SetNull,onUpdate:NoAction)
   payee User? @relation("SocialSettlement_payee",fields:[payeeUserId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  @@index([payerUserId],map:"SocialSettlement_payer_idx")
+  @@index([payeeUserId],map:"SocialSettlement_payee_idx")
   @@index([groupId,id])
   @@index([activityId,id])
 }

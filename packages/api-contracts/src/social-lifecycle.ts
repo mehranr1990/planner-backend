@@ -31,6 +31,15 @@ export const SocialObligationSchema = z.strictObject({
   owedMinor: Minor,
   receivableMinor: Minor,
 });
+/** BE-02: a former participant's own open balance in a ledger they can no longer enter; amounts only. */
+export const SocialFormerLedgerSchema = SocialObligationSchema.extend({
+  /** The owning Group for an Activity ledger when it has one; never a name or content. */
+  groupId: id.nullable(),
+});
+export const SocialFormerLedgerPageSchema = z.strictObject({
+  items: z.array(SocialFormerLedgerSchema).max(100),
+  nextCursor: z.string().nullable(),
+});
 export const SocialGroupExitCheckSchema = z.strictObject({
   groupId: id,
   /** The caller's membership revision (If-Match for leave). */

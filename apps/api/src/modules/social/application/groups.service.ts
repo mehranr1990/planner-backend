@@ -26,6 +26,11 @@ import {
   socialRevision,
 } from './social-context.js';
 import type { Tx } from './social-context.js';
+import {
+  changeLedgerCurrency,
+  ledgerHasActivity,
+  lockedGroups,
+} from './ledger-currency.js';
 type Page = z.infer<typeof c.SocialPageQuerySchema>;
 @Injectable()
 export class SocialGroupsService {
@@ -211,6 +216,7 @@ export class SocialGroupsService {
     tx: Tx,
     row: NonNullable<Awaited<ReturnType<typeof this.hint>>>,
     ownWrite = false,
+    locked?: boolean,
   ) {
     const custody = await tx.sharedCustody.findUniqueOrThrow({
       where: { spaceId: row.spaceId },
@@ -218,6 +224,8 @@ export class SocialGroupsService {
     return c.SocialGroupSchema.strip().parse({
       ...row,
       discoverable: ownWrite ? row.discoverable : await this.discoverable(row),
+      ledgerLocked:
+        locked ?? (await ledgerHasActivity(tx, { kind: 'GROUP', id: row.id })),
       state: custody.state,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -246,6 +254,7 @@ export class SocialGroupsService {
               description: body.description ?? null,
               publicSummary: body.publicSummary,
               discoverable: body.discoverable,
+              ledgerCurrency: body.ledgerCurrency ?? null,
               creationKey,
               creationFingerprint,
             },
@@ -326,6 +335,13 @@ export class SocialGroupsService {
         const row = await tx.socialGroup.findUniqueOrThrow({ where: { id } });
         socialRevision(revision, row.revision);
         const audit = await begin();
+        // BE-18: a pre-activity currency change; refused once any expense or settlement exists.
+        if (body.ledgerCurrency !== undefined)
+          await changeLedgerCurrency(
+            tx,
+            { kind: 'GROUP', id },
+            body.ledgerCurrency,
+          );
         const result = await tx.socialGroup.update({
           where: { id },
           data: {
@@ -368,12 +384,20 @@ export class SocialGroupsService {
           where: { id: { in: hints.ids } },
           orderBy: { id: 'asc' },
         });
+        const lockedSet = lockedGroups(
+          tx,
+          rows.map((r) => r.id),
+        );
         return this.context.page(
           actor,
           'social.groups',
           hints.stamp,
           q,
-          await Promise.all(rows.map((r) => this.view(tx, r))),
+          await Promise.all(
+            rows.map(async (r) =>
+              this.view(tx, r, false, (await lockedSet).has(r.id)),
+            ),
+          ),
         );
       },
     );
@@ -709,6 +733,41 @@ export class SocialGroupsService {
         );
       },
     );
+  }
+  /** BE-02: my own join requests across Groups. A Group name is shown only while it is discoverable. */
+  async ownRequests(actor: RequestActor, q: Page) {
+    return this.kernel.contactOperation(actor, [], async (tx) => {
+      await this.context.owner(tx, actor.userId);
+      const rows = await tx.socialJoinRequest.findMany({
+        where: { requesterUserId: actor.userId },
+        orderBy: { id: 'asc' },
+        take: 1001,
+      });
+      if (rows.length > 1000) throw new PayloadTooLargeException();
+      const items = [];
+      for (const r of rows) {
+        const group = await tx.socialGroup.findUnique({
+          where: { id: r.groupId },
+        });
+        if (!group) continue;
+        items.push(
+          c.SocialOwnJoinRequestSchema.parse({
+            id: r.id,
+            groupId: r.groupId,
+            groupName: (await this.discoverable(group)) ? group.name : null,
+            state: r.state,
+            revision: r.revision,
+          }),
+        );
+      }
+      return this.context.page(
+        actor,
+        'social.join-requests.own',
+        socialHash(items),
+        q,
+        items,
+      );
+    });
   }
   async decideJoin(
     actor: RequestActor,

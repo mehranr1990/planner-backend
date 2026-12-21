@@ -65,6 +65,8 @@ export const TeamFileSchema = z.strictObject({
   latest: TeamFileVersionSchema.nullable(),
   versionCount: z.number().int().nonnegative(),
   removed: z.boolean(),
+  /** BE-07: server Undo deadline while a removal can still be cancelled; otherwise null. */
+  undoUntil: datetime.nullable(),
   revision,
   createdAt: datetime,
   updatedAt: datetime,

@@ -215,6 +215,14 @@ export const projectCollaborationOperations: Operation[] = [
     etag: true,
   },
   {
+    path: '/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId}/undo-delete',
+    method: 'post',
+    output: c.ProjectFileSchema,
+    input: ProjectEmptySchema,
+    revision: true,
+    etag: true,
+  },
+  {
     path: '/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId}/complete',
     method: 'post',
     output: c.ProjectFileSchema,

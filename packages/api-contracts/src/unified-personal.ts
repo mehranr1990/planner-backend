@@ -460,3 +460,29 @@ export const UnifiedWorkloadSchema = z.strictObject({
     'Open canonical Tasks; estimates remain estimates. Reserved time unions timed Personal blocks and authorized work meetings; Social activity is excluded.',
   ),
 });
+
+/**
+ * BE-05: one time-ordered Notification Center feed over the existing authorized unified
+ * sources (notifications and pending invitations). It is a read model: source authorization
+ * is revalidated on every read, marking read stays on each source's own operation, and the
+ * window is bounded (newest first within the collected window; `truncated` says when a
+ * source had more than the window).
+ */
+export const NotificationCenterQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  cursor: z.string().min(1).max(16000).optional(),
+  unread: z.enum(['true', 'false']).optional(),
+  sourceKind: UnifiedContextKindSchema.optional(),
+  resourceType: UnifiedResourceTypeSchema.optional(),
+});
+export const NotificationCenterPageSchema = z.strictObject({
+  items: z.array(UnifiedPersonalItemSchema).max(100),
+  nextCursor: z.string().nullable(),
+  /** Unread notifications plus pending invitations inside the collected window. */
+  unreadCount: z.number().int().nonnegative(),
+  truncated: z.boolean(),
+  sourceState: z.literal('CURRENT_AUTHORIZED_SOURCES'),
+});
+export type NotificationCenterQuery = z.infer<
+  typeof NotificationCenterQuerySchema
+>;

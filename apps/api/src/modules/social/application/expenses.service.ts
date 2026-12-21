@@ -17,6 +17,7 @@ import type { Tx } from './social-context.js';
 import { ActivityRuntime } from './activity-runtime.js';
 import { SocialActivitiesService, iso } from './activities.service.js';
 import { split, balances, SplitError } from '../domain/split.js';
+import { enforceLedgerCurrency } from './ledger-currency.js';
 import { SpacesService } from '../../spaces/public/index.js';
 import { ExternalExpensePosting } from '../../finance/public/index.js';
 type Page = z.infer<typeof c.SocialPageQuerySchema>;
@@ -297,6 +298,93 @@ export class SocialExpensesService {
           });
     return out;
   }
+  /**
+   * BE-02: my own open balances in ledgers I can no longer enter (departed, removed or
+   * retained after Group deletion). Derived from the records on every call, so it persists
+   * across sessions. Amounts only; never counterparties, names or expense content.
+   */
+  async formerLedgers(actor: RequestActor, q: Page) {
+    return this.rt.kernel.contactOperation(actor, [], async (tx) => {
+      await this.rt.context.owner(tx, actor.userId);
+      const me = actor.userId;
+      const candidates = await tx.$queryRaw<
+        { groupId: string | null; activityId: string | null }[]
+      >`SELECT e."groupId", e."activityId" FROM "SocialExpense" e JOIN "SocialExpenseRevision" r ON r."expenseId"=e.id AND r.state='APPROVED' LEFT JOIN "SocialExpenseShare" sh ON sh."revisionId"=r.id WHERE r."payerUserId"=${me}::uuid OR sh."userId"=${me}::uuid
+        UNION SELECT "groupId","activityId" FROM "SocialSettlement" WHERE state='CONFIRMED' AND ("payerUserId"=${me}::uuid OR "payeeUserId"=${me}::uuid)
+        LIMIT 501`;
+      if (candidates.length > 500) throw new PayloadTooLargeException();
+      const items: z.infer<typeof c.SocialFormerLedgerSchema>[] = [];
+      for (const k of candidates) {
+        const ledger = k.groupId
+          ? { kind: 'GROUP' as const, id: k.groupId, groupId: k.groupId }
+          : {
+              kind: 'ACTIVITY' as const,
+              id: k.activityId!,
+              groupId:
+                (
+                  await tx.socialActivity.findUnique({
+                    where: { id: k.activityId! },
+                    select: { groupId: true },
+                  })
+                )?.groupId ?? null,
+            };
+        if (await this.entered(tx, ledger, me)) continue;
+        const where: Where = k.groupId
+          ? { groupId: k.groupId }
+          : { activityId: k.activityId! };
+        for (const r of await this.open(tx, where))
+          if (r.userId === me)
+            items.push({
+              ledgerKind: ledger.kind,
+              ledgerId: ledger.id,
+              groupId: ledger.groupId,
+              currency: r.currency,
+              netMinor: r.netMinor.toString(),
+              owedMinor: r.owedMinor.toString(),
+              receivableMinor: r.receivableMinor.toString(),
+            });
+      }
+      const keyed = items
+        .map((item) => ({ id: `${item.ledgerId}_${item.currency}`, item }))
+        .sort((a, b) => (a.id < b.id ? -1 : 1));
+      const page = this.rt.context.page(
+        actor,
+        'social.former-ledgers',
+        socialHash(items),
+        q,
+        keyed,
+      );
+      return {
+        ...page,
+        items: page.items.map((k) => c.SocialFormerLedgerSchema.parse(k.item)),
+      };
+    });
+  }
+  /** True while the person still has ordinary access to the ledger (then it is not "former"). */
+  private async entered(
+    tx: Tx,
+    ledger: { kind: 'GROUP' | 'ACTIVITY'; id: string; groupId: string | null },
+    userId: string,
+  ) {
+    const seat = (groupId: string) =>
+      tx.contextAccess.count({
+        where: {
+          spaceId: groupId,
+          scopeId: groupId,
+          state: 'ACTIVE',
+          memberRole: { not: null },
+          SharedActor: { userId },
+        },
+      });
+    if (ledger.kind === 'GROUP') return (await seat(ledger.id)) > 0;
+    if (
+      (await tx.socialActivityParticipant.count({
+        where: { activityId: ledger.id, userId, state: 'ACTIVE' },
+      })) > 0
+    )
+      return true;
+    return ledger.groupId ? (await seat(ledger.groupId)) > 0 : false;
+  }
   /** P6-06: Group-wide open balances (counts only) for the deleting owner. */
   async groupOutstanding(tx: Tx, groupId: string) {
     const ledgers: string[] = [],
@@ -394,6 +482,11 @@ export class SocialExpensesService {
         ...(s.value === undefined ? {} : { value: s.value }),
       })),
     };
+  }
+  private ledgerKey(l: Ledger) {
+    return l.activityId
+      ? { kind: 'ACTIVITY' as const, id: l.activityId }
+      : { kind: 'GROUP' as const, id: l.groupId! };
   }
   private people(body: Resolved) {
     return [body.payerUserId, ...body.shares.map((s) => s.userId)].filter(
@@ -567,6 +660,7 @@ export class SocialExpensesService {
           if ((await tx.socialExpense.count({ where: this.where(l) })) >= LIMIT)
             throw new PayloadTooLargeException();
           const shares = this.allocate(l, resolved);
+          await enforceLedgerCurrency(tx, this.ledgerKey(l), resolved.currency);
           await tx.socialExpense.create({
             data: {
               id,
@@ -681,6 +775,7 @@ export class SocialExpensesService {
               data: { state: 'WITHDRAWN' },
             });
           const shares = this.allocate(l, resolved);
+          await enforceLedgerCurrency(tx, this.ledgerKey(l), resolved.currency);
           await this.addRevision(
             tx,
             actor,
@@ -984,6 +1079,7 @@ export class SocialExpensesService {
               LIMIT
             )
               throw new PayloadTooLargeException();
+            await enforceLedgerCurrency(tx, this.ledgerKey(l), body.currency);
             const row = await tx.socialSettlement.create({
               data: {
                 id: body.id,

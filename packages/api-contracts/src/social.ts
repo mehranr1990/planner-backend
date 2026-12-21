@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { financeCurrencyScales } from './finance-currencies.js';
 import {
   InvitationCreateSchema,
   InvitationSchema,
@@ -87,12 +88,18 @@ export const SocialCircleMemberPageSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 });
 export const SocialBlockCreateSchema = z.strictObject({ targetUserId: id });
+/** BE-18: one supported currency per Group or Activity ledger, fixed once any expense or settlement exists. */
+export const SocialLedgerCurrencySchema = z.enum(
+  Object.keys(financeCurrencyScales) as [string, ...string[]],
+);
 export const SocialGroupCreateSchema = z.strictObject({
   id,
   name: z.string().trim().min(1).max(200),
   description: z.string().max(4000).nullable().optional(),
   publicSummary: z.string().trim().max(500).default(''),
   discoverable: z.boolean().default(false),
+  /** Optional at creation; when omitted the first expense or settlement fixes it. */
+  ledgerCurrency: SocialLedgerCurrencySchema.nullable().optional(),
   retentionPolicyVersion: z.string().regex(/^[A-Za-z0-9._-]{1,80}$/),
 });
 export const SocialGroupPatchSchema = SocialGroupCreateSchema.omit({
@@ -109,6 +116,9 @@ export const SocialGroupSchema = SocialGroupCreateSchema.omit({
   retentionPolicyVersion: true,
 }).extend({
   description: z.string().max(4000).nullable(),
+  ledgerCurrency: SocialLedgerCurrencySchema.nullable(),
+  /** True once an expense or settlement exists; the currency can no longer change. */
+  ledgerLocked: z.boolean(),
   spaceId: id,
   scopeId: id,
   revision: z.number().int().positive(),
@@ -138,6 +148,18 @@ export const SocialJoinRequestSchema = z.strictObject({
   state: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELED']),
   revision: z.number().int().positive(),
 });
+/** BE-02: the caller's own join requests across Groups; the name only while the Group is discoverable. */
+export const SocialOwnJoinRequestSchema = z.strictObject({
+  id,
+  groupId: id,
+  groupName: z.string().max(200).nullable(),
+  state: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELED']),
+  revision: z.number().int().positive(),
+});
+export const SocialOwnJoinRequestPageSchema = z.strictObject({
+  items: z.array(SocialOwnJoinRequestSchema).max(100),
+  nextCursor: z.string().nullable(),
+});
 export const SocialJoinRequestPageSchema = z.strictObject({
   items: z.array(SocialJoinRequestSchema).max(100),
   nextCursor: z.string().nullable(),
@@ -147,6 +169,11 @@ export const SocialGroupInvitationCreateSchema = InvitationCreateSchema.extend({
 });
 export const SocialGroupInvitationSchema = InvitationSchema.extend({
   memberRole: z.enum(['ADMIN', 'MEMBER']),
+});
+/** BE-02: outstanding invitations sent for a Group, visible to inviter-authorized roles only. */
+export const SocialGroupInvitationPageSchema = z.strictObject({
+  items: z.array(SocialGroupInvitationSchema).max(100),
+  nextCursor: z.string().nullable(),
 });
 export const SocialGroupInvitationDeliverySchema = z.strictObject({
   invitation: SocialGroupInvitationSchema,

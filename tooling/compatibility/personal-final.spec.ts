@@ -5,6 +5,7 @@ import {
   apiSignatures,
   assertApiCompatible,
   assertOpenApiContract,
+  approvedP02Hash,
 } from './openapi-compatibility.js';
 
 it('freezes the exact final Personal extensions while preserving security and deferred contracts', () => {
@@ -16,12 +17,12 @@ it('freezes the exact final Personal extensions while preserving security and de
   ) as Record<string, { previous: string[]; approved: string }>;
   const doc = createOpenApiDocument(),
     signatures = apiSignatures(doc);
-  expect(assertOpenApiContract(doc).operations).toBe(1589);
+  expect(assertOpenApiContract(doc).operations).toBe(1596);
   expect(Object.keys(changes)).toHaveLength(76);
   for (const [key, value] of Object.entries(changes)) {
     expect(key).not.toContain(' security');
     expect(key).not.toMatch(/personal-data|account-deletion|finance/);
-    expect(signatures[key]).toBe(value.approved);
+    expect(signatures[key]).toBe(approvedP02Hash(key, value.approved));
   }
   const old = Object.fromEntries(
     Object.entries(changes).map(([k, v]) => [k, v.previous[0]!]),

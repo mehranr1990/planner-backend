@@ -1140,6 +1140,12 @@ export class CompaniesService {
         if (scopeId === id && ctx.root.role === 'OWNER')
           capabilities.push('meeting.create');
       }
+      // Company lifecycle authority (archive/restore: Owner and Org Admin;
+      // dissolve: Owner only), served in ACTIVE and ARCHIVED so a restore is reachable.
+      if (scopeId === id && ['ACTIVE', 'ARCHIVED'].includes(custody.state)) {
+        if (this.access.isAdmin(ctx)) capabilities.push('custody.archive');
+        if (ctx.root.role === 'OWNER') capabilities.push('custody.dissolve');
+      }
       return c.ScopeAccessMeSchema.strip().parse({ ...seat, capabilities });
     });
   }

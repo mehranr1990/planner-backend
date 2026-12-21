@@ -30,6 +30,8 @@ import {
   SocialGoalsService,
   SocialPlanningService,
 } from '../social/public/index.js';
+/** Pages (of 100) collected per family for the Notification Center window. */
+const NOTIFICATION_WINDOW_PAGES = 2;
 const hash = (v: unknown) =>
   createHash('sha256').update(JSON.stringify(v)).digest('hex');
 @Injectable()
@@ -120,6 +122,70 @@ export class PersonalAggregation {
     return c.UnifiedPersonalPageSchema.parse({
       items,
       nextCursor,
+      sourceState: 'CURRENT_AUTHORIZED_SOURCES',
+    });
+  }
+  /**
+   * BE-05: newest-first Notification Center over the existing unified providers. It adds no
+   * source of its own: every provider re-authorizes, items are deduplicated by canonical
+   * (resourceType, id), and the cursor is the signed position (time, key) of the last item.
+   * Collection is bounded to NOTIFICATION_WINDOW_PAGES pages per family; `truncated` is
+   * reported instead of silently dropping older items.
+   */
+  async notificationCenter(
+    actor: RequestActor,
+    query: c.NotificationCenterQuery,
+  ) {
+    await this.spaces.authorizePersonal(actor);
+    const { cursor, limit, unread, ...filter } = query;
+    const timezone = (await this.account.preferences(actor.userId)).data
+      .timezone;
+    const context = 'notification-center:v1:' + hash({ unread, ...filter });
+    const raw = this.position(actor, context, cursor);
+    const collected = new Map<string, c.UnifiedPersonalItem>();
+    let truncated = false;
+    for (const resourceKind of ['NOTIFICATION', 'INVITATION'] as const) {
+      let next: string | undefined;
+      for (let page = 0; page < NOTIFICATION_WINDOW_PAGES; page += 1) {
+        const result = await this.read(actor, {
+          resourceKind,
+          ...filter,
+          relevance: 'RELEVANT',
+          limit: 100,
+          timezone,
+          ...(next ? { cursor: next } : {}),
+        });
+        for (const item of result.items)
+          collected.set(item.resourceType + ':' + item.id, item);
+        if (!result.nextCursor) break;
+        next = result.nextCursor;
+        if (page === NOTIFICATION_WINDOW_PAGES - 1) truncated = true;
+      }
+    }
+    const pending = (i: c.UnifiedPersonalItem) =>
+      i.state === 'UNREAD' ||
+      (i.resourceKind === 'INVITATION' && i.actionRequired);
+    const at = (i: c.UnifiedPersonalItem) =>
+      i.startAt ?? '1970-01-01T00:00:00.000Z';
+    // Newest first; the canonical key breaks ties so the order (and cursor) is total.
+    const key = (i: c.UnifiedPersonalItem) =>
+      at(i) + '|' + i.resourceType + ':' + i.id;
+    const all = [...collected.values()]
+      .filter((i) =>
+        unread === undefined ? true : pending(i) === (unread === 'true'),
+      )
+      .sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
+    const start = raw === undefined ? 0 : all.findIndex((i) => key(i) < raw);
+    const rest = start < 0 ? [] : all.slice(start);
+    const items = rest.slice(0, limit);
+    return c.NotificationCenterPageSchema.parse({
+      items,
+      nextCursor:
+        rest.length > limit
+          ? this.cursor(actor, context, key(items.at(-1)!))
+          : null,
+      unreadCount: [...collected.values()].filter(pending).length,
+      truncated,
       sourceState: 'CURRENT_AUTHORIZED_SOURCES',
     });
   }

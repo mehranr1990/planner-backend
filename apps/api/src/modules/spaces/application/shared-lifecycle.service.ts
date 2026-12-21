@@ -219,6 +219,41 @@ export class SharedLifecycleService {
       throw new NotFoundException();
     return { c, job };
   }
+  /**
+   * BE-01: items the caller may still recover — the recorded custodian only (same test as
+   * `lifecycleParticipant`: the primary-owner seat belongs to the caller), a current job
+   * inside its recovery window, and for Company-scoped custody the caller's Company
+   * admission. Never widens ordinary directories. Hints only; every recovery command
+   * re-verifies authority, generation, revision and password.
+   */
+  async recoverableFor(userId: string, now = new Date(), limit = 500) {
+    return this.db.client.$queryRaw<
+      {
+        kind: string;
+        custodyId: string;
+        generation: number;
+        revision: number;
+        state: string;
+        recoveryDeadline: Date;
+      }[]
+    >`SELECT COALESCE(d.kind, c.kind) AS kind, j."custodyId", j.generation, j.revision, j.state, j."recoveryDeadline"
+       FROM "SharedLifecycleJob" j
+       LEFT JOIN "DomainScopeCustody" d ON d."scopeId" = j."custodyId"
+       LEFT JOIN "SharedCustody" c ON c."spaceId" = j."custodyId"
+       JOIN "ContextAccess" a ON a.id = COALESCE(d."primaryOwnerAccessId", c."primaryOwnerAccessId")
+       JOIN "SharedActor" s ON s.id = a."actorId"
+      WHERE s."userId" = ${userId}::uuid AND s.state = 'ACTIVE'
+        AND j."spaceId" IS NOT NULL
+        AND j.state IN ('CLOSING_GRACE', 'OWNER_EXIT_FROZEN')
+        AND j."recoveryDeadline" > ${now}
+        AND j.generation = COALESCE(d."closureGeneration", c."closureGeneration")
+        AND (d."scopeId" IS NULL OR (
+          EXISTS (SELECT 1 FROM "SharedCustody" p WHERE p."spaceId" = d."spaceId" AND p.kind = 'COMPANY' AND p.state IN ('ACTIVE', 'ARCHIVED'))
+          AND EXISTS (SELECT 1 FROM "ContextAccess" ra JOIN "SharedActor" rs ON rs.id = ra."actorId"
+                       WHERE ra."spaceId" = d."spaceId" AND ra."scopeId" = d."spaceId" AND ra.state = 'ACTIVE' AND rs."userId" = ${userId}::uuid)))
+      ORDER BY j."recoveryDeadline" ASC, j."custodyId" ASC
+      LIMIT ${limit}`;
+  }
   private recoverable(job: SharedLifecycleJob, now: Date, expected: number) {
     if (
       job.revision !== expected ||

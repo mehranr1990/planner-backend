@@ -167,6 +167,7 @@ export class AppModule {
       module: AppModule,
       imports: [
         ClientInvitationsModule.register(meetingWorkflows),
+        ClientCenterModule,
         AdminModule,
         OperationsModule.register(storage),
         PlatformConfigurationModule.register([SpacesModule], {
@@ -278,6 +279,7 @@ export class AppModule {
 }
 import { TeamsModule } from './modules/teams/public/index.js';
 import { ClientInvitationsModule } from './modules/client-invitations/public/index.js';
+import { ClientCenterModule } from './modules/client-center/public/index.js';
 import { PlatformConfigurationModule } from './platform/configuration/configuration.module.js';
 import {
   CONFIGURATION_SCOPE_AUTHORITY,

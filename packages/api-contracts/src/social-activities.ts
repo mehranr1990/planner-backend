@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CalendarZoneSchema } from './calendar.js';
 import { financeCurrencyScales } from './finance-currencies.js';
-import { SocialPageQuerySchema } from './social.js';
+import { SocialLedgerCurrencySchema, SocialPageQuerySchema } from './social.js';
 /** P6-02 Activities and P6-03 recordkeeping-only shared expenses (ADR 0051, ADR 0060). */
 const id = z.uuid();
 const Instant = z.iso.datetime();
@@ -39,10 +39,18 @@ const ActivityFields = {
   capacity: z.number().int().min(1).max(1000).nullable().optional(),
 };
 export const SocialActivityCreateSchema = z
-  .strictObject({ id, groupId: id.nullable().default(null), ...ActivityFields })
+  .strictObject({
+    id,
+    groupId: id.nullable().default(null),
+    ...ActivityFields,
+    ledgerCurrency: SocialLedgerCurrencySchema.nullable().optional(),
+  })
   .refine(scheduleOk, { message: 'SCHEDULE_INVALID' });
 export const SocialActivityPatchSchema = z
-  .strictObject(ActivityFields)
+  .strictObject({
+    ...ActivityFields,
+    ledgerCurrency: SocialLedgerCurrencySchema.nullable(),
+  })
   .partial()
   .refine((v) => Object.keys(v).length > 0)
   .refine(scheduleOk, { message: 'SCHEDULE_INVALID' });
@@ -101,6 +109,8 @@ export const SocialActivitySchema = SocialActivitySummarySchema.extend({
   location: z.string().nullable(),
   conversationId: id.nullable(),
   conversationManaged: z.boolean(),
+  ledgerCurrency: SocialLedgerCurrencySchema.nullable(),
+  ledgerLocked: z.boolean(),
   successorParticipantId: id.nullable(),
   orphanedAt: Instant.nullable(),
   deletedAt: Instant.nullable(),

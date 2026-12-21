@@ -43,6 +43,9 @@ import type { DatabaseService } from '../../src/platform/database/database.servi
 import { AuthService } from '../../src/platform/auth/auth.service.js';
 import type { RequestActor } from '../../src/platform/auth/request-actor.js';
 import { SharedControl } from '../../src/platform/storage/shared-control.js';
+import { DeferredFileDeletion } from '../../src/platform/storage/public/index.js';
+import { STORAGE_PORT } from '../../src/platform/storage/storage.port.js';
+import type { StoragePort } from '../../src/platform/storage/storage.port.js';
 import { CollaborationService } from '../../src/modules/spaces/public/index.js';
 import { testApplication } from '../support/application.js';
 import { migrationSandbox } from '../../../../tooling/testing/migration-sandbox.js';
@@ -1462,12 +1465,76 @@ describe('Team completion: settings, presence, check-ins, recognition, feedback 
       .get(base + '/download')
       .set('Cookie', member.cookie)
       .expect(404);
+    // BE-07: the READY version waits for the server Undo deadline; the unfinished one is purged at once.
+    expect(removed.undoUntil).not.toBeNull();
     const stored = await client.storedFile.findMany({
       where: { id: { in: [input.versionId, v2.id] } },
     });
+    expect(stored.every((f) => f.status === 'DELETED')).toBe(true);
+    const readyRow = stored.find((f) => f.id === input.versionId)!;
+    expect(readyRow.undoUntil).not.toBeNull();
+    expect(readyRow.purgedAt).toBeNull();
+    expect(stored.find((f) => f.id === v2.id)!.purgedAt).not.toBeNull();
+    // Nothing is purged inside the window, even when the worker runs.
+    await app.get(DeferredFileDeletion).consume();
     expect(
-      stored.every((f) => f.status === 'DELETED' && f.purgedAt !== null),
-    ).toBe(true);
+      (
+        await client.storedFile.findUniqueOrThrow({
+          where: { id: input.versionId },
+        })
+      ).purgedAt,
+    ).toBeNull();
+    // Undo: authority is the same as remove; a stale revision never wins; the file returns READY.
+    await expect(
+      files.undoRemove(viewer.actor, t.id, file.id, removed.revision),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      files.undoRemove(outsider.actor, t.id, file.id, removed.revision),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      files.undoRemove(member.actor, t.id, file.id, removed.revision - 1),
+    ).rejects.toMatchObject({ status: 409 });
+    const restored = await files.undoRemove(
+      member.actor,
+      t.id,
+      file.id,
+      removed.revision,
+    );
+    expect(restored).toMatchObject({
+      removed: false,
+      undoUntil: null,
+      current: { number: 1 },
+    });
+    expect(
+      (await files.list(owner.actor, t.id, { limit: 25 })).items,
+    ).toHaveLength(1);
+    // Remove again: after the deadline Undo is impossible and the worker finalizes without any request.
+    const again = await files.remove(
+      member.actor,
+      t.id,
+      file.id,
+      restored.revision,
+    );
+    await client.storedFile.update({
+      where: { id: input.versionId },
+      data: { undoUntil: new Date(Date.now() - 1000) },
+    });
+    await expect(
+      files.undoRemove(member.actor, t.id, file.id, again.revision),
+    ).rejects.toMatchObject({ status: 409 });
+    // Crash recovery: bytes already gone but the row not yet marked is completed by the next pass.
+    const readyKey = await client.storedFile.findUniqueOrThrow({
+      where: { id: input.versionId },
+    });
+    await app.get<StoragePort>(STORAGE_PORT).remove(readyKey.objectKey, null);
+    await app.get(DeferredFileDeletion).consume();
+    expect(
+      (
+        await client.storedFile.findUniqueOrThrow({
+          where: { id: input.versionId },
+        })
+      ).purgedAt,
+    ).not.toBeNull();
     expect(
       await files.removeFolder(member.actor, t.id, folder.id, folder.revision),
     ).toEqual({

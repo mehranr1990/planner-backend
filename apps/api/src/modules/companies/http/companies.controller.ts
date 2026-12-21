@@ -30,6 +30,7 @@ import {
 } from '../../../bootstrap/concurrency.js';
 import { CollaborationService } from '../../spaces/public/index.js';
 import { CompaniesService } from '../application/companies.service.js';
+import { companyInvitationDisplay } from '../public/invitation-display.js';
 const uuid = new ZodValidationPipe(c.CompanyCreateSchema.shape.id),
   empty = new ZodValidationPipe(c.CollaborationEmptySchema),
   emptyBody = new ZodValidationPipe(c.CollaborationEmptySchema.optional());
@@ -417,7 +418,8 @@ export class CompanyInvitationsController {
     @Query(new ZodValidationPipe(c.CompanyPageQuerySchema))
     q: z.infer<typeof c.CompanyPageQuerySchema>,
   ) {
-    return this.service.access.pending(actor, q);
+    // BE-03: the recipient sees the Company (or department) name, not the kind label.
+    return this.service.access.pending(actor, q, companyInvitationDisplay);
   }
   @Post(':invitationId/accept')
   @HttpCode(200)

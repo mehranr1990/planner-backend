@@ -73,6 +73,15 @@ export const teamFileOperations: Operation[] = [
     status: 200,
   },
   {
+    path: team + '/files/{fileId}/undo-remove',
+    method: 'post',
+    output: c.TeamFileSchema,
+    input: c.BackendCompletionEmptySchema,
+    revision: true,
+    etag: true,
+    status: 200,
+  },
+  {
     path: team + '/files/{fileId}/versions',
     method: 'get',
     output: c.TeamFileVersionPageSchema,

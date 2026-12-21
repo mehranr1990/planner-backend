@@ -423,6 +423,20 @@ export class SocialNoticesController {
     return this.p.readNotice(a, id, k);
   }
 }
+/** BE-02: former ledgers with my open balance, reachable after leaving or Group deletion. */
+@Controller('social-former-ledgers')
+@UseGuards(VerifiedSessionGuard, SocialGuard)
+export class SocialFormerLedgersController {
+  constructor(
+    @Inject(SocialExpensesService) private readonly e: SocialExpensesService,
+  ) {}
+  @Get() list(
+    @CurrentActor() a: A,
+    @Query(socialPage) q: z.infer<typeof c.SocialPageQuerySchema>,
+  ) {
+    return this.e.formerLedgers(a, q);
+  }
+}
 /** Same ledger contract for Group-level and Activity-level expenses. */
 function ledgerController(prefix: string, kind: LedgerRef['kind']) {
   @Controller(prefix)

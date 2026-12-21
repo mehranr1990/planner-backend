@@ -3,6 +3,7 @@ import { FilePortability } from './public/file-portability.js';
 import { SharedFiles } from './public/shared-files.js';
 import { ErasureControl } from './erasure-control.js';
 import { FileCatalog } from './public/file-catalog.js';
+import { DeferredFileDeletion } from './deferred-file-deletion.js';
 import { Module, NotFoundException } from '@nestjs/common';
 import type { DynamicModule, ModuleMetadata, Provider } from '@nestjs/common';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -61,6 +62,7 @@ export class StorageModule {
         StorageAdmission,
         StorageOperations,
         SharedFiles,
+        DeferredFileDeletion,
         FilePortability,
         ErasureControl,
         scopeProvider,
@@ -82,6 +84,7 @@ export class StorageModule {
       exports: [
         StorageOperations,
         SharedFiles,
+        DeferredFileDeletion,
         FileThrottleGuard,
         FilesService,
         STORAGE_PORT,

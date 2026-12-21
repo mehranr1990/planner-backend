@@ -371,6 +371,9 @@ describe('scoped persistence and API conventions', () => {
       '202612070133_engagement_catalogs',
       '202612070134_account_locale_precedence',
       '202612070135_durable_voice_cleanup',
+      '202612210136_social_ledger_currency',
+      '202612210137_file_delete_undo',
+      '202612210138_social_read_indexes',
     ]);
     for (const sql of [
       '',

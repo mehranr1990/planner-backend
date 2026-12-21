@@ -85,6 +85,7 @@ try {
       .get(ConfigurationRuntime)
       .worker('rewards', () => app.get(RewardsPort).consume());
     const voiceCleanup = await app.get(VoiceCleanup).consume();
+    const fileDeletion = await app.get(DeferredFileDeletion).consume();
     const lifecycle = await app.get(PersonalLifecycle).consume();
     const sharedExit = await app.get(SharedKernel).consumeExit();
     const projectCleanup = await app.get(ProjectCleanupService).consume();
@@ -152,6 +153,7 @@ try {
       securityAlerts ||
       rewards ||
       voiceCleanup ||
+      fileDeletion ||
       lifecycle ||
       sharedExit ||
       projectCleanup ||
@@ -193,6 +195,7 @@ try {
   process.exitCode = 1;
 }
 import { VoiceCleanup } from './modules/capture/public/index.js';
+import { DeferredFileDeletion } from './platform/storage/public/index.js';
 import { ConfigurationCore } from './platform/configuration/configuration-core.js';
 import { ConfigurationMaintenance } from './platform/configuration/maintenance.js';
 import { ConfigurationRuntime } from './platform/configuration/runtime.js';

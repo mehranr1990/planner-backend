@@ -18,7 +18,7 @@ export function sharedRatePolicy(traffic?: SharedTraffic, preview = false) {
           ? 'messages'
           : /^(meetings|announcements)$/.test(root)
             ? 'meetings'
-            : /^(social|social-groups|social-group-invitations|social-activities|social-notices|social-assets|social-loans|social-lost-found|social-goals)$/.test(
+            : /^(social|social-groups|social-group-invitations|social-group-join-requests|social-former-ledgers|social-activities|social-notices|social-assets|social-loans|social-lost-found|social-goals)$/.test(
                   root,
                 )
               ? 'social'

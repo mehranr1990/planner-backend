@@ -5,6 +5,7 @@ import {
   apiSignatures,
   assertApiCompatible,
   approvedProjectHash,
+  approvedP02Hash,
 } from './openapi-compatibility.js';
 import { teamFileOperations } from '../../packages/api-contracts/src/team-files-openapi.js';
 
@@ -16,7 +17,7 @@ it('freezes the 13 additive TM-11 Team file library operations', () => {
       'utf8',
     ),
   ) as Record<string, string>;
-  expect(teamFileOperations).toHaveLength(13);
+  expect(teamFileOperations).toHaveLength(14); // 13 frozen + BE-07 undo-remove
   expect(
     new Set(Object.keys(frozen).map((k) => k.split(' ').slice(0, 2).join(' ')))
       .size,
@@ -24,7 +25,9 @@ it('freezes the 13 additive TM-11 Team file library operations', () => {
   expect(() => assertApiCompatible(doc, frozen)).not.toThrow();
   const current = apiSignatures(doc);
   for (const [key, hash] of Object.entries(frozen))
-    expect(current[key]).toBe(approvedProjectHash(key, hash));
+    expect(current[key]).toBe(
+      approvedP02Hash(key, approvedProjectHash(key, hash)),
+    );
   const changed = structuredClone(doc) as unknown as {
     paths: Record<string, { get: { security: unknown[] } }>;
   };

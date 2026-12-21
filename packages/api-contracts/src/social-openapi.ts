@@ -306,6 +306,13 @@ export function socialPaths(): Record<string, Record<string, unknown>> {
     { key: true },
   );
   add(
+    '/social-groups/{id}/invitations',
+    'get',
+    c.SocialGroupInvitationPageSchema,
+    undefined,
+    { page: true },
+  );
+  add(
     '/social-groups/{id}/invitations/{offerId}',
     'get',
     c.SocialGroupInvitationSchema,
@@ -371,6 +378,13 @@ export function socialPaths(): Record<string, Record<string, unknown>> {
     shared.OwnerHandoverSchema,
     shared.HandoverAcceptSchema,
     { revision: true },
+  );
+  add(
+    '/social-group-join-requests',
+    'get',
+    c.SocialOwnJoinRequestPageSchema,
+    undefined,
+    { page: true },
   );
   add(
     '/social-group-invitations',

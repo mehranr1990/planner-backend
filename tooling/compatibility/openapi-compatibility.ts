@@ -285,28 +285,17 @@ export function assertApiCompatible(
     const extension = responseExtensions[contract];
     if (
       current[contract] !==
-        approvedSocialLedgerActorHash(
-          contract,
-          approvedSocialLifecycleHash(
-            contract,
-            approvedSocialGoalsHash(
-              contract,
-              approvedSocialLendingHash(
-                contract,
-                approvedMessagesMeetingsHash(
-                  contract,
-                  approvedCompanyHash(
-                    contract,
-                    approvedTeamHash(
-                      contract,
-                      approvedProjectHash(contract, hash),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ) &&
+        [
+          approvedProjectHash,
+          approvedTeamHash,
+          approvedCompanyHash,
+          approvedMessagesMeetingsHash,
+          approvedSocialLendingHash,
+          approvedSocialGoalsHash,
+          approvedSocialLifecycleHash,
+          approvedSocialLedgerActorHash,
+          approvedP02Hash,
+        ].reduce((value, approve) => approve(contract, value), hash) &&
       !(
         extension?.previous === hash &&
         approvedMessagesMeetingsHash(
@@ -443,4 +432,17 @@ export function approvedSocialLedgerActorHash(
     contract,
     change?.previous.includes(previous) ? change.approved : previous,
   );
+}
+
+// P02 Backend extensions (BE-03/04/07/18 additive fields and request selectors; see
+// P02_HANDOFF). Every approved transition lists the exact previous signature.
+const p02Extensions = JSON.parse(
+  fs.readFileSync(
+    new URL('./p02-backend-extensions-api-extensions.json', import.meta.url),
+    'utf8',
+  ),
+) as Record<string, { previous: string[]; approved: string }>;
+export function approvedP02Hash(contract: string, previous: string) {
+  const change = p02Extensions[contract];
+  return change?.previous.includes(previous) ? change.approved : previous;
 }

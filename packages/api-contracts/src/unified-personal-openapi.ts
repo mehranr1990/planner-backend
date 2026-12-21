@@ -5,6 +5,8 @@ import {
   UnifiedCalendarQuerySchema,
   UnifiedCalendarPageSchema,
   UnifiedWorkloadSchema,
+  NotificationCenterPageSchema,
+  NotificationCenterQuerySchema,
 } from './unified-personal.js';
 export function unifiedPersonalPaths() {
   return teamCompletionPaths(
@@ -14,6 +16,12 @@ export function unifiedPersonalPaths() {
         method: 'get',
         query: UnifiedPersonalQuerySchema,
         output: UnifiedPersonalPageSchema,
+      },
+      {
+        path: '/me/notification-center',
+        method: 'get',
+        query: NotificationCenterQuerySchema,
+        output: NotificationCenterPageSchema,
       },
       {
         path: '/me/calendar/aggregate',

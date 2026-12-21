@@ -1763,6 +1763,99 @@ describe('P5-01 durable messaging, explicit participation and polling', () => {
       ).rejects.toThrow();
     },
   );
+  it('BE-04: channels accept workspace roster actor ids, validated inside the source space; account ids behave unchanged', async () => {
+    const source = await work('PROJECT'),
+      aliceSeat = await join(source.id, alice, 'MEMBER', 'PROJECT'),
+      viewerSeat = await join(source.id, viewer, 'VIEWER', 'PROJECT');
+    const other = await work('PROJECT'),
+      bobSeat = await join(other.id, bob, 'MEMBER', 'PROJECT');
+    // Creation with a roster actor id produces the same pending channel offer as an account id.
+    const byActor = await messages.create(
+      owner.actor,
+      {
+        id: randomUUID(),
+        kind: 'PROJECT',
+        sourceId: source.id,
+        title: 'Roster channel',
+        participants: [],
+        participantActorIds: [aliceSeat.actorId],
+      },
+      randomUUID(),
+    );
+    expect(
+      (await messages.invitations(alice.actor, page)).items.some(
+        (v) => v.conversationId === byActor.id,
+      ),
+    ).toBe(true);
+    // A roster actor of another source (or a duplicate) never enrolls; nothing is created.
+    await expect(
+      messages.create(
+        owner.actor,
+        {
+          id: randomUUID(),
+          kind: 'PROJECT',
+          sourceId: source.id,
+          title: 'Cross source',
+          participants: [],
+          participantActorIds: [bobSeat.actorId],
+        },
+        randomUUID(),
+      ),
+    ).rejects.toHaveProperty('status', 404);
+    // Invitation by roster actor id, with an exact selector.
+    const conv = await channel(source.id, 'PROJECT', []);
+    const revision = (await messages.get(owner.actor, conv.id)).revision;
+    const invited = await messages.invite(
+      owner.actor,
+      conv.id,
+      revision,
+      { id: randomUUID(), actorId: viewerSeat.actorId },
+      randomUUID(),
+    );
+    expect(invited.state).toBe('PENDING');
+    await expect(
+      messages.invite(
+        owner.actor,
+        conv.id,
+        revision + 1,
+        { id: randomUUID(), actorId: bobSeat.actorId },
+        randomUUID(),
+      ),
+    ).rejects.toHaveProperty('status', 404);
+    // Independent conversations have no roster: actor ids are refused, account ids still work.
+    const group = await create('PRIVATE_GROUP', []);
+    await expect(
+      messages.invite(
+        owner.actor,
+        group.id,
+        (await messages.get(owner.actor, group.id)).revision,
+        { id: randomUUID(), actorId: aliceSeat.actorId },
+        randomUUID(),
+      ),
+    ).rejects.toHaveProperty('status', 400);
+    const legacy = await messages.invite(
+      owner.actor,
+      group.id,
+      (await messages.get(owner.actor, group.id)).revision,
+      { id: randomUUID(), userId: alice.actor.userId },
+      randomUUID(),
+    );
+    expect(legacy.state).toBe('PENDING');
+    // Exactly one selector.
+    await expect(
+      messages.invite(
+        owner.actor,
+        group.id,
+        (await messages.get(owner.actor, group.id)).revision,
+        {
+          id: randomUUID(),
+          userId: alice.actor.userId,
+          actorId: aliceSeat.actorId,
+        },
+        randomUUID(),
+      ),
+    ).rejects.toThrow();
+  });
   it('creates Company channels without granting their administrators unrelated DM or Project access', async () => {
     const source = await work('COMPANY'),
       conv = await channel(source.id, 'COMPANY', []),
@@ -4457,6 +4550,63 @@ describe('P5-01 durable messaging, explicit participation and polling', () => {
       expect(
         (await aggregate.read(owner.actor, q)).items.some((i) => i.id === n.id),
       ).toBe(false);
+    });
+    it('BE-05: the Notification Center merges authorized sources newest-first with a stable, actor-bound cursor', async () => {
+      const g = await ready();
+      await enable();
+      await send(g.id, owner, 'first notice body');
+      await send(g.id, owner, 'second notice body');
+      await Promise.all([notices.fanout(), notices.fanout()]);
+      await prepare();
+      const aggregate = app.get(PersonalAggregation);
+      const first = await aggregate.notificationCenter(alice.actor, {
+        limit: 1,
+      });
+      expect(first.sourceState).toBe('CURRENT_AUTHORIZED_SOURCES');
+      expect(first.items).toHaveLength(1);
+      const seen = [...first.items];
+      let cursor = first.nextCursor;
+      while (cursor) {
+        const next = await aggregate.notificationCenter(alice.actor, {
+          limit: 1,
+          cursor,
+        });
+        seen.push(...next.items);
+        cursor = next.nextCursor;
+      }
+      // Complete, de-duplicated and newest first.
+      expect(new Set(seen.map((i) => i.resourceType + ':' + i.id)).size).toBe(
+        seen.length,
+      );
+      expect(
+        seen.filter((i) => i.resourceType === 'MESSAGE_NOTICE').length,
+      ).toBeGreaterThanOrEqual(2);
+      const times = seen.map((i) => i.startAt ?? '');
+      expect([...times].sort().reverse()).toEqual(times);
+      expect(JSON.stringify(seen)).not.toMatch(/notice body/);
+      // Same window in one page equals the paged walk.
+      const whole = await aggregate.notificationCenter(alice.actor, {
+        limit: 100,
+      });
+      expect(whole.items.map((i) => i.id)).toEqual(seen.map((i) => i.id));
+      expect(whole.truncated).toBe(false);
+      // Nothing leaks to the sender or through another person's cursor.
+      expect(
+        (
+          await aggregate.notificationCenter(owner.actor, { limit: 100 })
+        ).items.some((i) => whole.items.some((w) => w.id === i.id)),
+      ).toBe(false);
+      await expect(
+        aggregate.notificationCenter(owner.actor, {
+          limit: 1,
+          cursor: first.nextCursor!,
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      const unread = await aggregate.notificationCenter(alice.actor, {
+        limit: 100,
+        unread: 'true',
+      });
+      expect(unread.items.length).toBeLessThanOrEqual(whole.items.length);
     });
     it('shows pending invitees only their valid invitation', async () => {
       await enable();

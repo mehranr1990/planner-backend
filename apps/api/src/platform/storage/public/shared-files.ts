@@ -305,7 +305,12 @@ export class SharedFiles {
           purgedAt: null,
           OR: [
             { status: 'INITIATED', uploadExpiresAt: { lt: cutoff } },
-            { status: { in: ['REJECTED', 'DELETED'] } },
+            { status: 'REJECTED' },
+            // BE-07: bytes inside an Undo window are never reconciled away.
+            {
+              status: 'DELETED',
+              OR: [{ undoUntil: null }, { undoUntil: { lte: now } }],
+            },
           ],
           AND: [
             {
@@ -507,12 +512,23 @@ export class SharedFiles {
       },
     });
   }
+  /** Server-authoritative Undo deadline for a delete accepted at `now` (BE-07). */
+  undoDeadline(now: Date) {
+    return new Date(
+      now.getTime() + this.config.FILE_DELETE_UNDO_SECONDS * 1000,
+    );
+  }
+  /**
+   * `undoUntil` (BE-07): only a READY file gets an Undo window; the caller then must not remove
+   * its bytes (the worker purges after the deadline). Any other state is purged as before.
+   */
   async deleted(
     tx: Prisma.TransactionClient,
     s: SharedFileScope,
     id: string,
     revision: number,
     now: Date,
+    undoUntil?: Date,
   ) {
     s.verify(tx, true);
     const row = await this.row(tx, s, id);
@@ -520,8 +536,35 @@ export class SharedFiles {
     if (row.status === 'DELETED') return row;
     return tx.storedFile.update({
       where: { id },
-      data: { status: 'DELETED', deletedAt: now, revision: { increment: 1 } },
+      data: {
+        status: 'DELETED',
+        deletedAt: now,
+        undoUntil: row.status === 'READY' ? (undoUntil ?? null) : null,
+        revision: { increment: 1 },
+      },
     });
+  }
+  /**
+   * BE-07 Undo: restores every listed row atomically while the server deadline holds. The
+   * deadline is compared with the database clock at execution (re-evaluated after any lock
+   * wait), and the worker purges only rows whose deadline has passed under a row lock, so an
+   * Undo and the final purge cannot both succeed. All-or-nothing: otherwise 409.
+   */
+  async undoDeleted(
+    tx: Prisma.TransactionClient,
+    s: SharedFileScope,
+    ids: string[],
+  ) {
+    s.verify(tx, true);
+    if (!ids.length || ids.length > 100) throw new ConflictException();
+    const rows = await tx.$queryRaw<{ id: string }[]>`UPDATE "StoredFile"
+      SET status = 'READY', "deletedAt" = NULL, "undoUntil" = NULL, revision = revision + 1, "updatedAt" = clock_timestamp()
+      WHERE id = ANY(${ids}::uuid[]) AND "spaceId" = ${s.spaceId}::uuid AND "scopeId" = ${s.scopeId}::uuid
+        AND "ownerUserId" IS NULL AND status = 'DELETED' AND "purgedAt" IS NULL
+        AND "undoUntil" IS NOT NULL AND "undoUntil" > clock_timestamp()
+      RETURNING id`;
+    if (rows.length !== ids.length)
+      throw new ConflictException({ code: 'UNDO_UNAVAILABLE' });
   }
   private async inspect(
     file: StoredFile,

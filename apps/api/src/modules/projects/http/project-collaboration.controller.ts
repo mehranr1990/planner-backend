@@ -513,6 +513,30 @@ export class ProjectCollaborationController {
     res.setHeader('ETag', revisionTag(r.revision));
     return r;
   }
+  /** BE-07: cancel a pending file delete before the server deadline. */
+  @Post('content/:targetKind/:targetId/files/:fileId/undo-delete')
+  @HttpCode(200)
+  @UseGuards(FileThrottleGuard)
+  async fileUndoDelete(
+    @CurrentActor() a: RequestActor,
+    @Param('projectId', uuid) p: string,
+    @Param('targetKind', kind) k: Kind,
+    @Param('targetId', uuid) id: string,
+    @Param('fileId', uuid) fileId: string,
+    @Body(new ZodValidationPipe(c.ProjectEmptySchema.optional())) _v: unknown,
+    @Headers('if-match') raw: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.files.undoDelete(
+      a,
+      p,
+      fileId,
+      { kind: k, id },
+      revision(raw),
+    );
+    res.setHeader('ETag', revisionTag(r.revision));
+    return r;
+  }
   @Get('content/:targetKind/:targetId/files/:fileId/download')
   @UseGuards(FileThrottleGuard)
   async download(

@@ -540,6 +540,7 @@ export class ProjectFilesService {
       createdAt: r.createdAt.toISOString(),
       uploadExpiresAt: r.uploadExpiresAt.toISOString(),
       completedAt: r.completedAt?.toISOString() ?? null,
+      undoUntil: r.undoUntil?.toISOString() ?? null,
       createdByActorId: r.createdByActorId,
     });
   }
@@ -972,12 +973,15 @@ export class ProjectFilesService {
         async (s) => {
           await this.row(s, id, t);
           await s.begin();
+          // BE-07: a READY file gets a server Undo window; the worker purges after it.
+          const undoUntil = this.files.undoDeadline(s.now);
           const row = await this.files.deleted(
             s.tx,
             this.scope(s, t),
             id,
             revision,
             s.now,
+            undoUntil,
           );
           // Keep historical version references, but revoke every binary in this
           // logical file atomically. Existing reconciliation removes their bytes.
@@ -998,6 +1002,7 @@ export class ProjectFilesService {
                 file.id,
                 file.revision,
                 s.now,
+                undoUntil,
               );
           }
           await this.content.activity(s, t, 'file.delete', id);
@@ -1009,6 +1014,8 @@ export class ProjectFilesService {
       active.abort.abort();
       await active.finished;
     }
+    // Inside an Undo window nothing is removed here; the durable worker finishes the delete.
+    if (row.undoUntil) return this.view(pid, t, row);
     await this.files.remove(row);
     // A different process may still publish its claimed attempt. Keep its marker until stale reconciliation.
     if (!row.uploadAttemptId)
@@ -1024,6 +1031,62 @@ export class ProjectFilesService {
           await this.row(s, id, t);
           await s.begin();
           await this.files.cleanupFinished(s.tx, this.scope(s, t), id, null);
+        },
+      );
+    return this.view(pid, t, row);
+  }
+  /**
+   * BE-07 Undo: restores a file (and the versions removed in the same accepted delete) while the
+   * server deadline holds. Same authority as delete; If-Match is the DELETED row revision.
+   */
+  async undoDelete(
+    actor: RequestActor,
+    pid: string,
+    id: string,
+    t: ContentTarget,
+    revision: number,
+  ) {
+    const op = this.content.op,
+      row = await op.write(
+        actor,
+        pid,
+        ['file.read', writeCap(t)],
+        contentRequest(t),
+        'file.undodelete',
+        id,
+        [],
+        async (s) => {
+          await this.content.authorize(s, t);
+          const owned = await s.tx.projectFile.findFirst({
+            where: { ...projectWhere(s), ...contentColumns(t), fileId: id },
+          });
+          if (!owned) throw new NotFoundException();
+          const root = await this.files.row(s.tx, this.scope(s, t), id);
+          if (root.revision !== revision) throw new ConflictException();
+          if (root.status !== 'DELETED' || !root.undoUntil || !root.deletedAt)
+            throw new ConflictException({ code: 'UNDO_UNAVAILABLE' });
+          const ids = [id];
+          for (const version of await s.tx.projectFileVersion.findMany({
+            where: { ...projectWhere(s), rootFileId: id },
+            take: 100,
+          })) {
+            if (version.fileId === id) continue;
+            const file = await this.files.row(
+              s.tx,
+              this.scope(s, t),
+              version.fileId,
+            );
+            if (
+              file.status === 'DELETED' &&
+              file.undoUntil &&
+              file.deletedAt?.getTime() === root.deletedAt.getTime()
+            )
+              ids.push(file.id);
+          }
+          await s.begin();
+          await this.files.undoDeleted(s.tx, this.scope(s, t), ids);
+          await this.content.activity(s, t, 'file.undodelete', id);
+          return this.files.row(s.tx, this.scope(s, t), id);
         },
       );
     return this.view(pid, t, row);

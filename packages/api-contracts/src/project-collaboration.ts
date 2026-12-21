@@ -112,6 +112,8 @@ export const ProjectFileSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   uploadExpiresAt: z.iso.datetime(),
   completedAt: z.iso.datetime().nullable(),
+  /** BE-07: server Undo deadline of an accepted delete; null when not pending (or never undoable). */
+  undoUntil: z.iso.datetime().nullable(),
   createdByActorId: id.optional(),
 });
 export const ProjectViewQuerySchema = ProjectPageQuerySchema.extend({

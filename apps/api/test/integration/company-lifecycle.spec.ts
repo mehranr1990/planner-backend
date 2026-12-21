@@ -413,8 +413,21 @@ describe('P4-06 Company lifecycle and preservation', () => {
     const before = await client.companyKnowledgeVersion.findUniqueOrThrow({
       where: { id: f.v.id },
     });
+    const served = async (who: Person) =>
+      (await companies.accessMe(who.actor, f.co.id, f.co.id)).capabilities;
+    // BE-11: lifecycle authority is served so the Client can gate by capability.
+    expect(await served(admin)).toContain('custody.archive');
+    expect(await served(admin)).not.toContain('custody.dissolve');
+    expect(await served(owner)).toEqual(
+      expect.arrayContaining(['custody.archive', 'custody.dissolve']),
+    );
+    expect(await served(member)).not.toContain('custody.archive');
+    expect(await served(member)).not.toContain('custody.dissolve');
     await life.change(admin.actor, f.co.id, 1, 'archive');
     expect((await companies.read(owner.actor, f.co.id)).state).toBe('ARCHIVED');
+    expect(await served(admin)).toContain('custody.archive');
+    expect(await served(owner)).toContain('custody.dissolve');
+    expect(await served(member)).not.toContain('custody.archive');
     expect(
       await collect(
         (await files.download(viewer.actor, f.co.id, f.co.id, f.doc.id, f.v.id))

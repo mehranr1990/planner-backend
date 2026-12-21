@@ -42,7 +42,7 @@ it('matches every P2-07 guarded route and documents binary, CSV and proof contra
     .filter((key) => actual.includes(key));
   expected.push(...additions);
   expect(actual.sort()).toEqual(expected.sort());
-  expect(actual).toHaveLength(30 + additions.length);
+  expect(actual).toHaveLength(31 + additions.length);
   const serialized = JSON.stringify(paths);
   for (const required of [
     'application/octet-stream',

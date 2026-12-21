@@ -2,8 +2,8 @@
   "generatedBy": "node tooling/scripts/planexa-inventory.mjs",
   "contract": {
     "file": "docs/api/openapi.json",
-    "sha256": "6d0c74d136913c98f9d3d416041df089869ebe93cf66760912630a3711af82d1",
-    "operations": 1589
+    "sha256": "afad32d803647b888736a4361f4825369628abc198f68eea8191dbc297fa9616",
+    "operations": 1596
   },
   "operations": [
     {
@@ -14422,6 +14422,19 @@
       }
     },
     {
+      "operation": "GET /api/v1/me/recoverable-items",
+      "method": "GET",
+      "path": "/api/v1/me/recoverable-items",
+      "operationId": "recoverygetmerecoverableitems",
+      "tags": [
+        "recovery"
+      ],
+      "area": "Shared",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [],
+      "clientBindingClass": "No adapter binding found"
+    },
+    {
       "operation": "GET /api/v1/teams/{id}/file-folders",
       "method": "GET",
       "path": "/api/v1/teams/{id}/file-folders",
@@ -14547,6 +14560,19 @@
         "src/data/api/api-team-work-repositories.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
+    },
+    {
+      "operation": "POST /api/v1/teams/{id}/files/{fileId}/undo-remove",
+      "method": "POST",
+      "path": "/api/v1/teams/{id}/files/{fileId}/undo-remove",
+      "operationId": "teamFilespostteamsidfilesfileIdundoremove",
+      "tags": [
+        "team-files"
+      ],
+      "area": "Team",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [],
+      "clientBindingClass": "No adapter binding found"
     },
     {
       "operation": "GET /api/v1/teams/{id}/files/{fileId}/versions",
@@ -14758,8 +14784,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-messaging-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/conversations/{id}/reports",
@@ -14786,8 +14814,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-messaging-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/messaging/search",
@@ -17371,6 +17401,19 @@
       "clientBindingClass": "Bound (literal call site)"
     },
     {
+      "operation": "GET /api/v1/social-groups/{id}/invitations",
+      "method": "GET",
+      "path": "/api/v1/social-groups/{id}/invitations",
+      "operationId": "socialgetsocialgroupsidinvitations",
+      "tags": [
+        "social"
+      ],
+      "area": "Social",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [],
+      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+    },
+    {
       "operation": "POST /api/v1/social-groups/{id}/invitations",
       "method": "POST",
       "path": "/api/v1/social-groups/{id}/invitations",
@@ -17551,6 +17594,19 @@
         "src/data/api/api-social-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
+    },
+    {
+      "operation": "GET /api/v1/social-group-join-requests",
+      "method": "GET",
+      "path": "/api/v1/social-group-join-requests",
+      "operationId": "socialgetsocialgroupjoinrequests",
+      "tags": [
+        "social"
+      ],
+      "area": "Social",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [],
+      "clientBindingClass": "No adapter binding found"
     },
     {
       "operation": "GET /api/v1/social-group-invitations",
@@ -18902,8 +18958,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-lending.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/social-lost-found/{id}/evidence",
@@ -18915,8 +18973,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-lending.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/social-lost-found/{id}/evidence",
@@ -18928,8 +18988,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-lending.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/social-lost-found/{id}/claims",
@@ -18999,8 +19061,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-lending.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/social-lost-found/{id}/claims/{claimId}/evidence",
@@ -19012,8 +19076,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-lending.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/social-goals",
@@ -19230,6 +19296,19 @@
         "src/data/api/api-social-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
+    },
+    {
+      "operation": "GET /api/v1/social-former-ledgers",
+      "method": "GET",
+      "path": "/api/v1/social-former-ledgers",
+      "operationId": "socialGroupLifecyclegetsocialformerledgers",
+      "tags": [
+        "social"
+      ],
+      "area": "Social",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [],
+      "clientBindingClass": "No adapter binding found"
     },
     {
       "operation": "POST /api/v1/social-groups/{id}/delete",
@@ -19566,8 +19645,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-messaging-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/conversations/{id}/message-details/{messageId}/revisions",
@@ -22761,6 +22842,19 @@
       }
     },
     {
+      "operation": "GET /api/v1/me/notification-center",
+      "method": "GET",
+      "path": "/api/v1/me/notification-center",
+      "operationId": "personalAggregationgetmenotificationcenter",
+      "tags": [
+        "personal-aggregation"
+      ],
+      "area": "Shared",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [],
+      "clientBindingClass": "No adapter binding found"
+    },
+    {
       "operation": "GET /api/v1/me/calendar/aggregate",
       "method": "GET",
       "path": "/api/v1/me/calendar/aggregate",
@@ -23719,8 +23813,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-work-insights.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{projectId}/files/reconcile",
@@ -24061,6 +24157,19 @@
         "src/data/api/api-project-files-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
+    },
+    {
+      "operation": "POST /api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId}/undo-delete",
+      "method": "POST",
+      "path": "/api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId}/undo-delete",
+      "operationId": "projectCollaborationpostprojectsprojectIdcontenttargetKindtargetIdfilesfileIdundodelete",
+      "tags": [
+        "project-collaboration"
+      ],
+      "area": "Project",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [],
+      "clientBindingClass": "No adapter binding found"
     },
     {
       "operation": "POST /api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId}/complete",

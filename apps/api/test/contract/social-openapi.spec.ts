@@ -6,7 +6,9 @@ import { SocialController } from '../../src/modules/social/http/social.controlle
 import {
   SocialGroupsController,
   SocialGroupInvitationsController,
+  SocialOwnJoinRequestsController,
 } from '../../src/modules/social/http/groups.controller.js';
+import { SocialFormerLedgersController } from '../../src/modules/social/http/activities.controller.js';
 import { SocialGroupExitController } from '../../src/modules/social/http/group-exit.controller.js';
 import { socialPaths } from '../../../../packages/api-contracts/src/social-openapi.js';
 import { socialLifecyclePaths } from '../../../../packages/api-contracts/src/social-lifecycle-openapi.js';
@@ -17,6 +19,8 @@ describe('P6-01 implemented OpenAPI operation parity', () => {
       SocialController,
       SocialGroupsController,
       SocialGroupInvitationsController,
+      SocialOwnJoinRequestsController,
+      SocialFormerLedgersController,
       // P6-06: leave moved here; exit-check, delete and recovery added.
       SocialGroupExitController,
     ]) {

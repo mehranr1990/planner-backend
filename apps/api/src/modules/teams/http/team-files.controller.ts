@@ -149,6 +149,21 @@ export class TeamFilesController {
   ) {
     return tagged(res, await this.files.remove(actor, id, fileId, rev(match)));
   }
+  /** BE-07: cancel a pending file remove before the server deadline. */
+  @Post('files/:fileId/undo-remove') @HttpCode(200) async undoRemove(
+    @CurrentActor() actor: RequestActor,
+    @Param('id', uuid) id: string,
+    @Param('fileId', uuid) fileId: string,
+    @Query(empty) _q: unknown,
+    @Headers('if-match') match: string | undefined,
+    @Body(empty) _b: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return tagged(
+      res,
+      await this.files.undoRemove(actor, id, fileId, rev(match)),
+    );
+  }
   @Get('files/:fileId/versions') versions(
     @CurrentActor() actor: RequestActor,
     @Param('id', uuid) id: string,

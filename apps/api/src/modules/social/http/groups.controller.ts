@@ -132,6 +132,17 @@ export class SocialGroupsController {
       await this.service.invite(a, id, b, key),
     );
   }
+  /** BE-02: outstanding invitations sent for this Group (inviter-authorized roles only). */
+  @Get(':id/invitations') async invitations(
+    @CurrentActor() a: RequestActor,
+    @Param('id', socialId) id: string,
+    @Query(socialPage) q: z.infer<typeof c.SocialPageQuerySchema>,
+  ) {
+    await this.service.hint(id);
+    return c.SocialGroupInvitationPageSchema.parse(
+      await this.service.collaboration.pendingSent(a, id, q),
+    );
+  }
   @Get(':id/invitations/:offerId') async invitation(
     @CurrentActor() a: RequestActor,
     @Param('id', socialId) id: string,
@@ -256,6 +267,20 @@ export class SocialGroupsController {
       'accept',
       b.password,
     );
+  }
+}
+/** BE-02: the caller's own join requests across Groups. */
+@Controller('social-group-join-requests')
+@UseGuards(VerifiedSessionGuard, SocialGuard)
+export class SocialOwnJoinRequestsController {
+  constructor(
+    @Inject(SocialGroupsService) private readonly service: SocialGroupsService,
+  ) {}
+  @Get() list(
+    @CurrentActor() actor: RequestActor,
+    @Query(socialPage) q: z.infer<typeof c.SocialPageQuerySchema>,
+  ) {
+    return this.service.ownRequests(actor, q);
   }
 }
 @Controller('social-group-invitations')

@@ -9,3 +9,4 @@ export { AnnouncementsService } from '../application/announcements.service.js';
 export { MeetingLifecycle } from '../application/meetings-lifecycle.service.js';
 export { AgendaDetailsService } from '../application/agenda-details.service.js';
 export { AnnouncementSchedulesService } from '../application/announcement-schedules.service.js';
+export { meetingRecoveryTitles } from './recovery-title.js';

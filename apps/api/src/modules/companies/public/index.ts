@@ -25,3 +25,4 @@ export { CompanyPolicyWorker } from '../application/company-policy-worker.servic
 export { CompanyGoalsService } from '../application/company-goals.service.js';
 
 export { CompanyPersonalAggregation } from '../application/company-personal-aggregation.js';
+export { companyRecoveryTitles } from './recovery-title.js';

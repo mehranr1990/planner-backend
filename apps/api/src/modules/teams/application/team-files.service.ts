@@ -288,6 +288,21 @@ export class TeamFilesService {
       latest: latest ? this.versionView(latest.v, latest.f) : null,
       versionCount: versions.length,
       removed: r.removedAt !== null,
+      // BE-07: latest pending Undo deadline of a removed file (null once final or never undoable).
+      undoUntil:
+        r.removedAt !== null
+          ? (versions
+              .flatMap((x) =>
+                x.f.status === 'DELETED' &&
+                x.f.purgedAt === null &&
+                x.f.undoUntil &&
+                x.f.undoUntil > s.now
+                  ? [x.f.undoUntil]
+                  : [],
+              )
+              .sort((a, b) => b.getTime() - a.getTime())[0]
+              ?.toISOString() ?? null)
+          : null,
       revision: r.revision,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
@@ -670,6 +685,8 @@ export class TeamFilesService {
         const row = await this.editableFile(s, fileId);
         this.op.match(row.revision, revision);
         await s.begin();
+        // BE-07: READY versions get a server Undo window; the worker purges after it.
+        const undoUntil = this.files.undoDeadline(s.now);
         await s.tx.teamFile.update({
           where: { id: row.id, revision: row.revision },
           data: {
@@ -688,6 +705,7 @@ export class TeamFilesService {
               f.id,
               f.revision,
               s.now,
+              undoUntil,
             ),
           );
         return stored;
@@ -699,7 +717,8 @@ export class TeamFilesService {
         active.abort.abort();
         await active.finished;
       }
-      await this.files.remove(file);
+      // Inside an Undo window nothing is removed here; the durable worker finishes the delete.
+      if (!file.undoUntil) await this.files.remove(file);
     }
     return this.op.write(
       actor,
@@ -709,7 +728,7 @@ export class TeamFilesService {
       'team.files.file.cleanup',
       fileId,
       async (s) => {
-        for (const file of removed)
+        for (const file of removed.filter((f) => !f.undoUntil))
           await this.files.cleanupFinished(
             s.tx,
             this.scope(s),
@@ -719,6 +738,57 @@ export class TeamFilesService {
         return this.fileView(
           s,
           await this.fileRow(s, fileId, false),
+          await this.manager(s),
+        );
+      },
+    );
+  }
+  /** BE-07 Undo: restores a removed file and the versions removed in the same accepted remove. */
+  async undoRemove(
+    actor: RequestActor,
+    id: string,
+    fileId: string,
+    revision: number,
+  ) {
+    return this.op.write(
+      actor,
+      id,
+      'task.read',
+      [],
+      'team.files.file.undoremove',
+      fileId,
+      async (s) => {
+        const row = await this.fileRow(s, fileId, false);
+        if (!this.owns(s, row) && !(await this.manager(s)))
+          throw new ForbiddenException();
+        this.op.match(row.revision, revision);
+        if (!row.removedAt)
+          throw new ConflictException({ code: 'UNDO_UNAVAILABLE' });
+        const removedAt = row.removedAt.getTime();
+        const ids = (await this.versionRows(s, fileId))
+          .filter(
+            ({ f }) =>
+              f.status === 'DELETED' &&
+              f.undoUntil &&
+              f.deletedAt?.getTime() === removedAt,
+          )
+          .map(({ f }) => f.id);
+        if (!ids.length)
+          throw new ConflictException({ code: 'UNDO_UNAVAILABLE' });
+        await s.begin();
+        await this.files.undoDeleted(s.tx, this.scope(s), ids);
+        await s.tx.teamFile.update({
+          where: { id: row.id, revision: row.revision },
+          data: {
+            removedAt: null,
+            removedByActorId: null,
+            updatedAt: s.now,
+            revision: { increment: 1 },
+          },
+        });
+        return this.fileView(
+          s,
+          await this.fileRow(s, fileId),
           await this.manager(s),
         );
       },

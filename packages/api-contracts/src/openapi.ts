@@ -13,6 +13,7 @@ import { socialActivityPaths } from './social-activities-openapi.js';
 import { socialLendingPaths } from './social-lending-openapi.js';
 import { socialGoalPaths } from './social-goals-openapi.js';
 import { socialLifecyclePaths } from './social-lifecycle-openapi.js';
+import { recoveryPaths } from './recovery-openapi.js';
 import { communicationLifecyclePaths } from './communication-lifecycle-openapi.js';
 import { companyAssociationPaths } from './company-associations-openapi.js';
 import { companyLifecyclePaths } from './company-lifecycle-openapi.js';
@@ -304,6 +305,7 @@ export function createOpenApiDocument() {
       ...companyCompletionPaths(),
       ...backendCompletionPaths(),
       ...clientInvitationPaths(),
+      ...recoveryPaths(),
       ...teamFilePaths(),
       ...gapClosurePaths(),
       ...finalClosurePaths(),

@@ -106,6 +106,8 @@ const EnvironmentSchema = z.object({
     .min(1000)
     .max(300000)
     .default(120000),
+  /** BE-07: server-authoritative Undo window after an accepted ordinary file delete. */
+  FILE_DELETE_UNDO_SECONDS: z.coerce.number().int().min(5).max(60).default(10),
   FILE_UPLOAD_TTL_SECONDS: z.coerce
     .number()
     .int()

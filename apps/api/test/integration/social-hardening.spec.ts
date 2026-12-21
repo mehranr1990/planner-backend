@@ -468,6 +468,224 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
     await denied(groups.read(alice.actor, held.id));
   });
 
+  const eur = (who: Person, amountMinor = '300') => ({
+    id: randomUUID(),
+    title: 'Currency case',
+    currency: 'EUR',
+    amountMinor,
+    payerUserId: alice.actor.userId,
+    method: 'EQUAL' as const,
+    incurredOn: '2030-12-01',
+    shares: [{ userId: who.actor.userId }],
+  });
+  it('BE-18: a ledger has one supported currency, chosen before activity or fixed by the first record, then immutable and enforced', async () => {
+    const g = await group(bob),
+      ref: Ref = { kind: 'GROUP', id: g.id };
+    expect(await groups.read(alice.actor, g.id)).toMatchObject({
+      ledgerCurrency: null,
+      ledgerLocked: false,
+    });
+    const chosen = await groups.patch(
+      alice.actor,
+      g.id,
+      { ledgerCurrency: 'EUR' },
+      (await groups.read(alice.actor, g.id)).revision,
+    );
+    expect(chosen).toMatchObject({
+      ledgerCurrency: 'EUR',
+      ledgerLocked: false,
+    });
+    // A different currency is refused; the ledger stays unlocked and unchanged.
+    await reason(propose(bob, ref, '900', [bob]), 'LEDGER_CURRENCY_MISMATCH');
+    expect(await groups.read(alice.actor, g.id)).toMatchObject({
+      ledgerLocked: false,
+    });
+    const e = await expenses.create(bob.actor, ref, eur(bob), key());
+    expect(await groups.read(alice.actor, g.id)).toMatchObject({
+      ledgerCurrency: 'EUR',
+      ledgerLocked: true,
+    });
+    // Locked: changing the currency is refused; revisions and settlements must match.
+    await reason(
+      groups.patch(
+        alice.actor,
+        g.id,
+        { ledgerCurrency: 'USD' },
+        (await groups.read(alice.actor, g.id)).revision,
+      ),
+      'LEDGER_CURRENCY_LOCKED',
+    );
+    await reason(
+      expenses.revise(
+        bob.actor,
+        ref,
+        e.id,
+        { ...eur(bob), currency: 'USD' },
+        e.revision,
+        key(),
+      ),
+      'LEDGER_CURRENCY_MISMATCH',
+    );
+    const settlement = {
+      id: randomUUID(),
+      payeeUserId: alice.actor.userId,
+      amountMinor: '1',
+    };
+    await reason(
+      expenses.settle(
+        bob.actor,
+        ref,
+        { ...settlement, currency: 'USD' },
+        key(),
+      ),
+      'LEDGER_CURRENCY_MISMATCH',
+    );
+    expect(
+      await expenses.settle(
+        bob.actor,
+        ref,
+        { ...settlement, currency: 'EUR' },
+        key(),
+      ),
+    ).toMatchObject({ currency: 'EUR' });
+    // Unset ledgers are fixed atomically by the first record; a concurrent rival is refused.
+    const h = await group(bob),
+      href: Ref = { kind: 'GROUP', id: h.id };
+    const race = await Promise.allSettled([
+      propose(bob, href, '100', [bob]),
+      expenses.create(bob.actor, href, eur(bob), key()),
+    ]);
+    expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      (race.find((r) => r.status === 'rejected') as PromiseRejectedResult)
+        .reason,
+    ).toMatchObject({ response: { code: 'LEDGER_CURRENCY_MISMATCH' } });
+    // Creation can choose the currency, for Groups and independent Activities alike.
+    const created = await groups.create(
+      alice.actor,
+      {
+        id: randomUUID(),
+        name: 'Euro group',
+        description: null,
+        publicSummary: '',
+        discoverable: false,
+        ledgerCurrency: 'EUR',
+        retentionPolicyVersion: version,
+      },
+      key(),
+    );
+    expect(created).toMatchObject({
+      ledgerCurrency: 'EUR',
+      ledgerLocked: false,
+    });
+    const trip = await activities.create(
+      alice.actor,
+      {
+        id: randomUUID(),
+        groupId: null,
+        template: 'TRAVEL',
+        title: 'Yen trip',
+        description: null,
+        timezone: 'UTC',
+        startsAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+        endsAt: new Date(Date.now() + 33 * 86400000).toISOString(),
+        ledgerCurrency: 'JPY',
+      },
+      key(),
+    );
+    expect(trip).toMatchObject({ ledgerCurrency: 'JPY', ledgerLocked: false });
+    await attend(trip.id, bob);
+    await reason(
+      propose(bob, { kind: 'ACTIVITY', id: trip.id }, '500', [bob]),
+      'LEDGER_CURRENCY_MISMATCH',
+    );
+  });
+  it('BE-02: former ledgers, sent invitations and own join requests are durable, authorized reads', async () => {
+    const g = await group(bob, carol),
+      ref: Ref = { kind: 'GROUP', id: g.id };
+    await approved(ref, '900', [bob, carol]);
+    expect((await expenses.formerLedgers(bob.actor, page)).items).toEqual([]);
+    const check = await exit.check(bob.actor, g.id);
+    await exit.leave(bob.actor, g.id, check.membershipRevision, {
+      outstandingBalanceConfirmation: check.departureConfirmation!,
+    });
+    const former = await expenses.formerLedgers(bob.actor, page);
+    expect(former.items).toEqual([
+      {
+        ledgerKind: 'GROUP',
+        ledgerId: g.id,
+        groupId: g.id,
+        currency: 'USD',
+        netMinor: '-450',
+        owedMinor: '450',
+        receivableMinor: '0',
+      },
+    ]);
+    // Amounts only; nobody else sees it, and a later read is identical (nothing is session state).
+    expect(JSON.stringify(former)).not.toMatch(
+      /Shared dinner|private note|Private Social Group|Alice/,
+    );
+    expect((await expenses.formerLedgers(carol.actor, page)).items).toEqual([]);
+    expect((await expenses.formerLedgers(dave.actor, page)).items).toEqual([]);
+    expect((await expenses.formerLedgers(bob.actor, page)).items).toEqual(
+      former.items,
+    );
+    // Sent invitations: inviter-authorized roles only.
+    const offer = await groups.invite(
+      alice.actor,
+      g.id,
+      {
+        kind: 'MEMBERSHIP',
+        memberRole: 'MEMBER',
+        recipient: { userId: dave.actor.userId },
+      },
+      key(),
+    );
+    expect(
+      (
+        await groups.collaboration.pendingSent(alice.actor, g.id, page)
+      ).items.map((i) => i.id),
+    ).toContain(offer.invitation.id);
+    await denied(groups.collaboration.pendingSent(carol.actor, g.id, page));
+    await denied(groups.collaboration.pendingSent(bob.actor, g.id, page));
+    // Own join requests: the Group name only while it is discoverable.
+    const open = await groups.create(
+      alice.actor,
+      {
+        id: randomUUID(),
+        name: 'Open Group',
+        description: null,
+        publicSummary: 'Public',
+        discoverable: true,
+        retentionPolicyVersion: version,
+      },
+      key(),
+    );
+    const joinId = randomUUID();
+    await groups.join(dave.actor, open.id, { id: joinId }, key());
+    expect((await groups.ownRequests(dave.actor, page)).items).toEqual([
+      {
+        id: joinId,
+        groupId: open.id,
+        groupName: 'Open Group',
+        state: 'PENDING',
+        revision: 1,
+      },
+    ]);
+    expect((await groups.ownRequests(carol.actor, page)).items).toEqual([]);
+    await groups.patch(
+      alice.actor,
+      open.id,
+      { discoverable: false },
+      (await groups.read(alice.actor, open.id)).revision,
+    );
+    expect((await groups.ownRequests(dave.actor, page)).items[0]).toMatchObject(
+      {
+        id: joinId,
+        groupName: null,
+      },
+    );
+  });
   it('departure with open balances needs a fresh confirmation and keeps only own obligations', async () => {
     const g = await group(bob, carol, dave);
     const ref: Ref = { kind: 'GROUP', id: g.id };

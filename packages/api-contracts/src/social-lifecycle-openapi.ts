@@ -21,6 +21,13 @@ export function socialLifecyclePaths(): Record<
     edit = { revision: true, etag: true };
   add(group + '/exit-check', 'get', c.SocialGroupExitCheckSchema);
   add(
+    '/social-former-ledgers',
+    'get',
+    c.SocialFormerLedgerPageSchema,
+    undefined,
+    { page: true },
+  );
+  add(
     group + '/delete',
     'post',
     c.SocialGroupLifecycleChangeSchema,
