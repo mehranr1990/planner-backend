@@ -394,6 +394,15 @@ export function projectPaths(): Record<string, Record<string, unknown>> {
     { idempotency: true },
   );
   add(
+    '/projects/{id}/guest-access',
+    'get',
+    c.GuestAccessListSchema,
+    undefined,
+    {
+      etag: false,
+    },
+  );
+  add(
     '/projects/{id}/resource-invitations/{offerId}',
     'get',
     c.GrantOfferSchema,

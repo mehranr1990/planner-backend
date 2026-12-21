@@ -2,8 +2,8 @@
   "generatedBy": "node tooling/scripts/planexa-inventory.mjs",
   "contract": {
     "file": "docs/api/openapi.json",
-    "sha256": "afad32d803647b888736a4361f4825369628abc198f68eea8191dbc297fa9616",
-    "operations": 1596
+    "sha256": "5745a8cba9b3a4bd6175b5be978012de7a6b34f1e816663fbaeb75e8f565f127",
+    "operations": 1597
   },
   "operations": [
     {
@@ -10201,6 +10201,7 @@
       "area": "Personal",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-notification-center.ts",
         "src/data/api/api-notifications-repository.ts"
       ],
       "clientBindingClass": "Bound (recorded adapter)",
@@ -10225,6 +10226,7 @@
       "area": "Personal",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-notification-center.ts",
         "src/data/api/api-notifications-repository.ts"
       ],
       "clientBindingClass": "Bound (recorded adapter)",
@@ -11202,6 +11204,7 @@
       "area": "Project",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts",
         "src/data/api/api-meeting-sources.ts",
         "src/data/api/api-project-directory-repository.ts",
         "src/data/api/api-project-invitations.ts"
@@ -11269,8 +11272,7 @@
       "area": "Project",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
-        "src/data/api/api-project-directory-repository.ts",
-        "src/data/api/api-project-work-insights.ts"
+        "src/data/api/api-project-directory-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
     },
@@ -11300,6 +11302,7 @@
       "area": "Project",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts",
         "src/data/api/api-meeting-sources.ts",
         "src/data/api/api-project-shared.ts"
       ],
@@ -11331,6 +11334,7 @@
       "area": "Project",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts",
         "src/data/api/api-project-shared.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
@@ -11406,8 +11410,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{id}/access-policy",
@@ -11620,8 +11626,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-goals.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{id}/goals",
@@ -11633,8 +11641,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-goals.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{id}/goals/{goalId}",
@@ -11646,8 +11656,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-goals.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/projects/{id}/goals/{goalId}",
@@ -11659,8 +11671,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-goals.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{id}/goals/{goalId}/association",
@@ -11672,8 +11686,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-goals.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PUT /api/v1/projects/{id}/goals/{goalId}/association",
@@ -11685,8 +11701,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-goals.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PUT /api/v1/projects/{id}/goals/{goalId}/tasks/{taskId}",
@@ -11750,8 +11768,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{id}/resource-invitations",
@@ -11763,8 +11783,25 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
+    },
+    {
+      "operation": "GET /api/v1/projects/{id}/guest-access",
+      "method": "GET",
+      "path": "/api/v1/projects/{id}/guest-access",
+      "operationId": "projectgetprojectsidguestaccess",
+      "tags": [
+        "projects"
+      ],
+      "area": "Project",
+      "backendHttpTestFiles": [],
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{id}/resource-invitations/{offerId}",
@@ -11776,8 +11813,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{id}/resource-invitations/{offerId}/revoke",
@@ -11789,8 +11828,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{id}/grants/{grantId}/revoke",
@@ -11802,8 +11843,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/resource-invitations/preview",
@@ -11817,8 +11860,10 @@
       "backendHttpTestFiles": [
         "apps/api/test/integration/project-core.spec.ts"
       ],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/resource-invitations/{id}/accept",
@@ -11830,8 +11875,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/resource-invitations/{id}/decline",
@@ -11843,8 +11890,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams",
@@ -12282,8 +12331,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PUT /api/v1/teams/{id}/goals/{goalId}/tasks/{taskId}",
@@ -12295,8 +12346,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/calendar/events",
@@ -12541,8 +12594,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/capacity",
@@ -12554,8 +12609,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/teams/{id}/capacity/{capacityId}",
@@ -12567,8 +12624,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/workload",
@@ -12580,8 +12639,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/portfolio",
@@ -12593,8 +12654,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/dashboard",
@@ -13928,8 +13991,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/teams/{id}/goals/{goalId}/key-results/{keyResultId}",
@@ -13941,8 +14006,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/goals/{goalId}/key-results/{keyResultId}/checkins",
@@ -13954,8 +14021,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/goals/{goalId}/key-results/{keyResultId}/checkins",
@@ -14010,8 +14079,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-notification-center.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/notifications/{notificationId}/read",
@@ -14023,8 +14094,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-notification-center.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/reminder-settings",
@@ -14408,7 +14481,8 @@
       "area": "Personal",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
-        "src/data/api/api-invitation-feed.ts"
+        "src/data/api/api-invitation-feed.ts",
+        "src/data/api/api-notification-center.ts"
       ],
       "clientBindingClass": "Bound (recorded adapter)",
       "personal": {
@@ -14431,8 +14505,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/file-folders",
@@ -14459,8 +14535,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/teams/{id}/file-folders/{folderId}",
@@ -14472,8 +14550,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/file-folders/{folderId}/remove",
@@ -14485,8 +14565,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/files",
@@ -14543,8 +14625,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/files/{fileId}/remove",
@@ -14571,8 +14655,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-work-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/files/{fileId}/versions",
@@ -14713,8 +14799,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/exports",
@@ -14947,8 +15035,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-completion.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/companies/{id}/contexts/{scopeId}/goals/{goalId}",
@@ -14960,8 +15050,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-completion.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/companies/{id}/contexts/{scopeId}/goals/{goalId}/key-results",
@@ -14973,8 +15065,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-completion.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/companies/{id}/contexts/{scopeId}/goals/{goalId}/key-results/{keyResultId}",
@@ -14986,8 +15080,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-completion.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/companies/{id}/contexts/{scopeId}/goals/{goalId}/key-results/{keyResultId}/checkins",
@@ -14999,8 +15095,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-completion.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/companies/{id}/contexts/{scopeId}/goals/{goalId}/key-results/{keyResultId}/checkins",
@@ -15164,7 +15262,8 @@
       "area": "Company",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
-        "src/data/api/api-company-operations.ts"
+        "src/data/api/api-company-operations.ts",
+        "src/data/api/api-notification-center.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
     },
@@ -15830,8 +15929,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-messaging-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/conversations/{id}/email-invitations/{invitationId}/revoke",
@@ -15903,8 +16004,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-messaging-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/conversations/{id}/invitations",
@@ -15993,8 +16096,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-messaging-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/conversation-invitations",
@@ -16135,8 +16240,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-meetings-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/meetings/{id}/email-invitations/{invitationId}/revoke",
@@ -17410,8 +17517,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/social-groups/{id}/invitations",
@@ -17605,8 +17714,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/social-group-invitations",
@@ -18126,6 +18237,7 @@
       "area": "Social",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts",
         "src/data/api/api-social-activities.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
@@ -18274,6 +18386,7 @@
       "area": "Social",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-notification-center.ts",
         "src/data/api/api-social-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
@@ -19140,8 +19253,10 @@
       ],
       "area": "Social",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-social-goals.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/social-goals/{id}/actions/{action}",
@@ -19340,6 +19455,7 @@
         "apps/api/test/integration/social-hardening.spec.ts"
       ],
       "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts",
         "src/data/api/api-social-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
@@ -19355,6 +19471,7 @@
       "area": "Social",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts",
         "src/data/api/api-social-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
@@ -19370,6 +19487,7 @@
       "area": "Social",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts",
         "src/data/api/api-social-repository.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
@@ -19481,8 +19599,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/conversations/{projectId}/lifecycle-job/recovery-proof",
@@ -19494,8 +19614,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/conversations/{projectId}/lifecycle-job/recover",
@@ -19507,8 +19629,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/meetings/{projectId}/lifecycle-job",
@@ -19520,8 +19644,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/meetings/{projectId}/lifecycle-job/recovery-proof",
@@ -19533,8 +19659,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/meetings/{projectId}/lifecycle-job/recover",
@@ -19546,8 +19674,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/conversations/{id}/advanced-actions",
@@ -20044,7 +20174,8 @@
       "area": "Shared",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
-        "src/data/api/api-messaging-repository.ts"
+        "src/data/api/api-messaging-repository.ts",
+        "src/data/api/api-notification-center.ts"
       ],
       "clientBindingClass": "Bound (literal call site)"
     },
@@ -20116,8 +20247,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/ownership-handovers",
@@ -20213,8 +20346,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/lifecycle-job/recovery-proof",
@@ -20226,8 +20361,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/teams/{id}/lifecycle-job/recover",
@@ -20239,8 +20376,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/company-invitations",
@@ -20522,8 +20661,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-operations.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/companies/{id}/contexts/{scopeId}/members/{accessId}",
@@ -22208,8 +22349,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/companies/{id}/ownership-handovers",
@@ -22303,8 +22446,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/companies/{id}/lifecycle-job/recovery-proof",
@@ -22316,8 +22461,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/companies/{id}/lifecycle-job/recover",
@@ -22329,8 +22476,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/companies/{id}/contexts/{scopeId}/associations",
@@ -22386,8 +22535,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/companies/{id}/contexts/{scopeId}/associations/{kind}/{target}/attachment-requests",
@@ -22399,8 +22550,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/companies/{id}/contexts/{scopeId}/associations/{kind}/{target}/attachment-requests/accept",
@@ -22442,8 +22595,10 @@
       ],
       "area": "Company",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-company-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{projectId}/assignment-policy",
@@ -22706,6 +22861,7 @@
       "area": "Personal",
       "backendHttpTestFiles": [],
       "clientStaticCallSites": [
+        "src/data/api/api-notification-center.ts",
         "src/data/api/api-personal-gap-services.ts"
       ],
       "clientBindingClass": "Bound (recorded adapter)",
@@ -22851,8 +23007,10 @@
       ],
       "area": "Shared",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-notification-center.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/me/calendar/aggregate",
@@ -23787,8 +23945,11 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-work-insights.ts",
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{projectId}/reports/snapshots/{snapshotId}",
@@ -23919,8 +24080,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{projectId}/lifecycle-job/recovery-proof",
@@ -23932,8 +24095,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{projectId}/lifecycle-job/recover",
@@ -23945,8 +24110,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-recovery.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{projectId}/documents",
@@ -24168,8 +24335,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-files-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{projectId}/content/{targetKind}/{targetId}/files/{fileId}/complete",
@@ -24196,8 +24365,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-task-work-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{projectId}/views",
@@ -24226,8 +24397,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-guest-access.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/me",
@@ -26899,8 +27072,11 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-work-insights.ts",
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "POST /api/v1/projects/{projectId}/register-items/{itemId}/checklist",
@@ -26987,8 +27163,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "Uncertain classification (path referenced, method not established)"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-files-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "PATCH /api/v1/projects/{projectId}/file-folders/{folderId}",
@@ -27000,8 +27178,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-files-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "DELETE /api/v1/projects/{projectId}/file-folders/{folderId}",
@@ -27013,8 +27193,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-files-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{projectId}/file-library",
@@ -27056,8 +27238,10 @@
       ],
       "area": "Project",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-project-files-repository.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/projects/{projectId}/files/{fileId}/versions",
@@ -27127,8 +27311,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-team-repositories.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/calendar/occupancy",
@@ -27273,8 +27459,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/plans/{planId}/burndown",
@@ -27387,8 +27575,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/forecast",
@@ -27400,8 +27590,10 @@
       ],
       "area": "Team",
       "backendHttpTestFiles": [],
-      "clientStaticCallSites": [],
-      "clientBindingClass": "No adapter binding found"
+      "clientStaticCallSites": [
+        "src/data/api/api-server-figures.ts"
+      ],
+      "clientBindingClass": "Bound (literal call site)"
     },
     {
       "operation": "GET /api/v1/teams/{id}/meetings/{meetingId}/rsvp-summary",

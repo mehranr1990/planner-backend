@@ -295,7 +295,8 @@ export const ResourceTargetSchema = z.discriminatedUnion('kind', [
 export const GrantOfferCreateSchema = z
   .strictObject({
     id: z.uuid(),
-    recipientUserId: z.uuid(),
+    recipientUserId: z.uuid().optional(),
+    recipientEmail: z.email().max(320).optional(),
     target: ResourceTargetSchema,
     capabilities: z
       .array(z.enum(['read', 'update', 'complete']))
@@ -306,6 +307,8 @@ export const GrantOfferCreateSchema = z
   })
   .refine(
     (v) =>
+      // Exactly one recipient selector: an account id, or an e-mail address.
+      (v.recipientUserId === undefined) !== (v.recipientEmail === undefined) &&
       v.capabilities.includes('read') &&
       (v.target.kind === 'TASK' ||
         v.capabilities.every(
@@ -341,6 +344,19 @@ export const ResourceGrantSchema = z.strictObject({
   expiresAt: z.iso.datetime(),
   revokedAt: z.iso.datetime().nullable(),
   revision: z.number().int().positive(),
+});
+export const GuestOfferListItemSchema = GrantOfferSchema.extend({
+  recipientName: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export const GuestGrantListItemSchema = ResourceGrantSchema.extend({
+  recipientName: z.string().nullable(),
+  status: z.enum(['ACTIVE', 'REVOKED', 'EXPIRED']),
+});
+export const GuestAccessListSchema = z.strictObject({
+  offers: z.array(GuestOfferListItemSchema),
+  grants: z.array(GuestGrantListItemSchema),
+  truncated: z.boolean(),
 });
 export const GrantOfferAcceptanceSchema = z.strictObject({
   offer: GrantOfferSchema,

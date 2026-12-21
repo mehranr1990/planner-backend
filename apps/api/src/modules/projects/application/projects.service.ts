@@ -201,6 +201,12 @@ export class ProjectsService {
       await this.kernel.projectStatus(actor, row.scopeId),
     );
   }
+  async guestAccess(actor: RequestActor, id: string) {
+    const row = await this.hint(id);
+    return c.GuestAccessListSchema.parse(
+      await this.grants.list(actor, row.scopeId),
+    );
+  }
   async readGrantOffer(actor: RequestActor, id: string, offerId: string) {
     const row = await this.hint(id);
     return this.grants.readOffer(actor, row.scopeId, offerId);

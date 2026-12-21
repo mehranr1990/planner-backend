@@ -1,0 +1,14 @@
+{
+  "post /api/v1/projects/{id}/resource-invitations request": {
+    "previous": [
+      "b0b92769a29800c420199fa4156e808ffd963471309d57b87338d36828645612"
+    ],
+    "approved": "6416a1fdea5fe701a083b7d9dfe0d98c1f656bfc38bbcd80d3ae69b142565602"
+  },
+  "post /api/v1/projects/{projectId}/content-grant-offers request": {
+    "previous": [
+      "6b01e02627b54d3b10cb4dc8529badd353f78754abf1ea232ea2f5c96b570307"
+    ],
+    "approved": "de20571d23bb0eac440da7995eeb8bb116d9f74b8331b84e1158caa7eaf942de"
+  }
+}

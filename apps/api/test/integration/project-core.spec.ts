@@ -3209,4 +3209,162 @@ describe('P2-03 independent Projects and authorized shared sources', () => {
       .set('Cookie', member.cookie)
       .expect(200);
   });
+  it('P03 e-mail recipient selector: resolves a verified account server side, never reveals whether one exists, keeps recipientUserId, rejects conflicting selectors', async () => {
+    const server = app.getHttpServer();
+    const input = {
+      id: randomUUID(),
+      title: 'Email Grant Project',
+      retentionPolicyVersion: version,
+    };
+    await request(server)
+      .post('/api/v1/projects')
+      .set('Cookie', owner.cookie)
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send(input)
+      .expect(201);
+    const task = await request(server)
+      .post('/api/v1/projects/' + input.id + '/tasks')
+      .set('Cookie', owner.cookie)
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({ id: randomUUID(), title: 'Shared task' })
+      .expect(201);
+    const email = member.email;
+    const stranger = viewer;
+    const offer = (recipient: Record<string, unknown>, cookie = owner.cookie) =>
+      request(server)
+        .post('/api/v1/projects/' + input.id + '/resource-invitations')
+        .set('Cookie', cookie)
+        .set('Origin', origin)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          id: randomUUID(),
+          target: { kind: 'TASK', id: task.body.id },
+          capabilities: ['read'],
+          grantExpiresAt: new Date(Date.now() + 86400000).toISOString(),
+          ...recipient,
+        });
+    // selector validation: neither, both, malformed
+    await offer({}).expect(400);
+    await offer({
+      recipientUserId: member.actor.userId,
+      recipientEmail: email,
+    }).expect(400);
+    await offer({ recipientEmail: 'not-an-address' }).expect(400);
+    // a registered, verified address (case normalised) behaves exactly like recipientUserId
+    const real = await offer({ recipientEmail: email.toUpperCase() }).expect(
+      201,
+    );
+    // an address with no account is refused with an explicit, reviewed outcome and creates nothing
+    const before = await client.resourceGrantOffer.count({
+      where: { spaceId: input.id },
+    });
+    const unknown = await offer({
+      recipientEmail: randomUUID() + '@nobody.example',
+    }).expect(409);
+    expect(unknown.body.error.details).toEqual([
+      { path: '', code: 'RECIPIENT_NOT_REGISTERED' },
+    ]);
+    expect(unknown.body.proof).toBeUndefined();
+    // an unverified account gets its own outcome; nothing is created and no profile data is returned
+    const unverified = await person(undefined, false);
+    const unverifiedEmail = unverified.email;
+    const hidden = await offer({ recipientEmail: unverifiedEmail }).expect(409);
+    expect(hidden.body.error.details).toEqual([
+      { path: '', code: 'RECIPIENT_NOT_VERIFIED' },
+    ]);
+    expect(JSON.stringify(hidden.body)).not.toContain(unverifiedEmail);
+    expect(
+      await client.resourceGrantOffer.count({ where: { spaceId: input.id } }),
+    ).toBe(before);
+    // the real proof is accepted only by the bound account
+    await request(server)
+      .post('/api/v1/resource-invitations/' + real.body.offer.id + '/accept')
+      .set('Cookie', viewer.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"1"')
+      .set('X-Invitation-Proof', real.body.proof)
+      .send({})
+      .expect((r) => expect(r.status).toBeGreaterThanOrEqual(400));
+    await request(server)
+      .post('/api/v1/resource-invitations/' + real.body.offer.id + '/accept')
+      .set('Cookie', member.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"1"')
+      .set('X-Invitation-Proof', real.body.proof)
+      .send({})
+      .expect(201);
+    await request(server)
+      .get('/api/v1/projects/' + input.id + '/tasks/' + task.body.id)
+      .set('Cookie', member.cookie)
+      .expect(200);
+    // access stays limited to the granted resource: no project membership, no other task
+    const other = await request(server)
+      .post('/api/v1/projects/' + input.id + '/tasks')
+      .set('Cookie', owner.cookie)
+      .set('Origin', origin)
+      .set('Idempotency-Key', randomUUID())
+      .send({ id: randomUUID(), title: 'Not shared' })
+      .expect(201);
+    await request(server)
+      .get('/api/v1/projects/' + input.id + '/tasks/' + other.body.id)
+      .set('Cookie', member.cookie)
+      .expect((r) => expect([403, 404]).toContain(r.status));
+    // authorisation is checked before the address is considered: a non-member learns nothing either way
+    await offer({ recipientEmail: email }, stranger.cookie).expect((r) =>
+      expect([403, 404]).toContain(r.status),
+    );
+    await offer(
+      { recipientEmail: randomUUID() + '@nobody.example' },
+      stranger.cookie,
+    ).expect((r) => expect([403, 404]).toContain(r.status));
+    // recipientUserId still works unchanged
+    const pending = await offer({
+      recipientUserId: outsider.actor.userId,
+    }).expect(201);
+    // persistent guest list: the issuer sees the pending offer and the accepted grant by name only
+    const list = await request(server)
+      .get('/api/v1/projects/' + input.id + '/guest-access')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(list.body.offers.map((o: { id: string }) => o.id)).toEqual(
+      expect.arrayContaining([real.body.offer.id, pending.body.offer.id]),
+    );
+    expect(list.body.grants).toHaveLength(1);
+    expect(list.body.grants[0]).toMatchObject({
+      status: 'ACTIVE',
+      target: { kind: 'TASK', id: task.body.id },
+    });
+    expect(JSON.stringify(list.body)).not.toContain(email);
+    expect(JSON.stringify(list.body)).not.toContain(pending.body.proof);
+    // a user without Project membership gets no list
+    await request(server)
+      .get('/api/v1/projects/' + input.id + '/guest-access')
+      .set('Cookie', stranger.cookie)
+      .expect((r) => expect([403, 404]).toContain(r.status));
+    // the guest cannot list the project's guests either
+    await request(server)
+      .get('/api/v1/projects/' + input.id + '/guest-access')
+      .set('Cookie', member.cookie)
+      .expect((r) => expect([403, 404]).toContain(r.status));
+    // revoke from the persistent list: the grant then reads REVOKED and the task closes again
+    const grant = list.body.grants[0];
+    await request(server)
+      .post('/api/v1/projects/' + input.id + '/grants/' + grant.id + '/revoke')
+      .set('Cookie', owner.cookie)
+      .set('Origin', origin)
+      .set('If-Match', '"' + grant.revision + '"')
+      .send({})
+      .expect(201);
+    const after = await request(server)
+      .get('/api/v1/projects/' + input.id + '/guest-access')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(after.body.grants[0].status).toBe('REVOKED');
+    await request(server)
+      .get('/api/v1/projects/' + input.id + '/tasks/' + task.body.id)
+      .set('Cookie', member.cookie)
+      .expect((r) => expect([403, 404]).toContain(r.status));
+  });
 });

@@ -180,7 +180,8 @@ export const ProjectViewSchema = z.strictObject({
 export const ProjectContentGrantCreateSchema = z
   .strictObject({
     id,
-    recipientUserId: id,
+    recipientUserId: id.optional(),
+    recipientEmail: z.email().max(320).optional(),
     target: ResourceTargetSchema,
     capabilities: z
       .array(z.enum(['read', 'comment', 'update', 'complete', 'file.read']))
@@ -190,6 +191,7 @@ export const ProjectContentGrantCreateSchema = z
   })
   .refine(
     (v) =>
+      (v.recipientUserId === undefined) !== (v.recipientEmail === undefined) &&
       new Set(v.capabilities).size === v.capabilities.length &&
       v.capabilities.includes('read') &&
       (v.target.kind === 'TASK' || !v.capabilities.includes('complete')) &&

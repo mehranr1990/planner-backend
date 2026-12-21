@@ -1147,6 +1147,17 @@ describe('Team completion: settings, presence, check-ins, recognition, feedback 
       nextCursor: null,
     });
     await settingsOn(t.id);
+    // Owner decision (P03): reminders are manual only. A reminder window that is open and a
+    // member who has not checked in must not make a notification read create a reminder.
+    const configured = await ops.reminderSettings(owner.actor, t.id);
+    await ops.setReminderSettings(owner.actor, t.id, configured.revision, {
+      checkinReminderMinutes: 1440,
+    });
+    expect(
+      (await ops.notifications(member.actor, t.id, page)).items.filter(
+        (n) => n.kind === 'CHECKIN_REMINDER',
+      ),
+    ).toHaveLength(0);
     await expect(
       ops.remindCheckin(member.actor, t.id, today()),
     ).rejects.toMatchObject({ status: 403 });

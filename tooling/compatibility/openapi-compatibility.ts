@@ -295,6 +295,7 @@ export function assertApiCompatible(
           approvedSocialLifecycleHash,
           approvedSocialLedgerActorHash,
           approvedP02Hash,
+          approvedP03Hash,
         ].reduce((value, approve) => approve(contract, value), hash) &&
       !(
         extension?.previous === hash &&
@@ -444,5 +445,18 @@ const p02Extensions = JSON.parse(
 ) as Record<string, { previous: string[]; approved: string }>;
 export function approvedP02Hash(contract: string, previous: string) {
   const change = p02Extensions[contract];
+  return change?.previous.includes(previous) ? change.approved : previous;
+}
+
+// P03 guest invitations (owner-approved 2026-12-21): an e-mail recipient selector next to
+// recipientUserId on the two Project resource-grant offer requests. Exact transitions only.
+const p03Extensions = JSON.parse(
+  fs.readFileSync(
+    new URL('./p03-guest-email-api-extensions.json', import.meta.url),
+    'utf8',
+  ),
+) as Record<string, { previous: string[]; approved: string }>;
+export function approvedP03Hash(contract: string, previous: string) {
+  const change = p03Extensions[contract];
   return change?.previous.includes(previous) ? change.approved : previous;
 }

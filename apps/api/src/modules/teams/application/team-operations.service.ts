@@ -27,11 +27,9 @@ import { wallInstant } from '../../calendar/public/index.js';
 import { TeamInteractionContext } from './team-interaction.context.js';
 import type { Interaction, Member } from './team-interaction.context.js';
 import {
-  addDays,
   boardState,
   checkinStatus,
   checkinWindow,
-  weekdayOf,
 } from '../domain/collaboration.js';
 import type { CheckinSchedule, TaskStatus } from '../domain/collaboration.js';
 type Page = z.infer<typeof c.ProjectPageQuerySchema>;
@@ -1692,40 +1690,6 @@ export class TeamOperationsService {
       )
       .map((m) => ref(m.id, m.generation));
   }
-  /** Manager-configured scheduled check-in reminders, materialized idempotently when the recipient reads. */
-  private async dueReminders(s: Interaction) {
-    const settings = await s.tx.teamSetting.findUnique({
-      where: { spaceId_scopeId: this.op.scope(s) },
-    });
-    const schedule = this.schedule(settings);
-    if (
-      !settings?.checkinsEnabled ||
-      !settings.checkinReminderMinutes ||
-      !schedule ||
-      this.op.access(s).role === 'VIEWER'
-    )
-      return;
-    const today = localDay(s.now, schedule.timezone);
-    const periods =
-      schedule.cadence === 'DAILY'
-        ? [addDays(today, -1), today]
-        : [0, 1, 2, 3, 4, 5, 6, 7]
-            .map((n) => addDays(today, -n))
-            .filter((d) => weekdayOf(d) === schedule.opensDay)
-            .slice(0, 1);
-    const me = this.me(s);
-    for (const period of periods) {
-      const w = checkinWindow(wallInstant, period, schedule);
-      if (
-        checkinStatus(w, s.now) !== 'OPEN' ||
-        s.now.getTime() <
-          w.closesAt.getTime() - settings.checkinReminderMinutes * 60000 ||
-        !(await this.missing(s, period)).some((m) => same(m, me))
-      )
-        continue;
-      await this.notify(s, [me], 'CHECKIN_REMINDER', s.id, 'checkin:' + period);
-    }
-  }
   notifications(actor: RequestActor, id: string, q: Page) {
     return this.op.write(
       actor,
@@ -1735,7 +1699,6 @@ export class TeamOperationsService {
       'team.notifications.read',
       id,
       async (s) => {
-        await this.dueReminders(s);
         const me = this.me(s);
         return this.op.page(s, 'team-notifications', q, async (after) =>
           (

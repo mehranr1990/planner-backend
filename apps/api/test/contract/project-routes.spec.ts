@@ -56,7 +56,7 @@ it('matches every exported Project operation to an actual compiled controller ha
     .filter((key) => actual.includes(key));
   expected.push(...additions);
   expect(actual.sort()).toEqual(expected.sort());
-  expect(actual).toHaveLength(44 + additions.length);
+  expect(actual).toHaveLength(45 + additions.length);
 });
 it('leaves future Team/Company association intents non-executable', () => {
   expect(executableProjectAssociation({ kind: 'INDEPENDENT' })).toBe(true);

@@ -543,6 +543,14 @@ export class ProjectsController {
   ) {
     return this.service.lifecycleStatus(actor, id);
   }
+  @Get(':id/guest-access')
+  guestAccess(
+    @CurrentActor() actor: RequestActor,
+    @Param('id', uuid) id: string,
+    @Query(empty) _q: unknown,
+  ) {
+    return this.service.guestAccess(actor, id);
+  }
   @Get(':id/resource-invitations/:offerId')
   async readGrantOffer(
     @CurrentActor() actor: RequestActor,

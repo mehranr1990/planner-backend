@@ -21,6 +21,7 @@ import type { SharedRequest } from './shared-kernel.service.js';
 import { SharedAuthority } from '../public/shared-authority.js';
 import { CollaborationService } from './collaboration.service.js';
 import { CollaborationLimit } from './collaboration-limit.js';
+import { SharedIdentity } from '../../../platform/auth/shared-identity.js';
 type Target = z.infer<typeof c.ResourceTargetSchema>;
 type ValidateTarget = (
   tx: Prisma.TransactionClient,
@@ -59,6 +60,7 @@ export class ResourceGrants {
     @Inject(CollaborationService)
     private readonly collaboration: CollaborationService,
     @Inject(CollaborationLimit) private readonly limit: CollaborationLimit,
+    @Inject(SharedIdentity) private readonly identity: SharedIdentity,
   ) {}
   private async issuerUser(tx: Prisma.TransactionClient, id: string) {
     const access = await tx.contextAccess.findUnique({ where: { id } });
@@ -154,15 +156,65 @@ export class ResourceGrants {
     validate: ValidateTarget,
     content = false,
   ) {
-    const body = content
+    const parsed = content
       ? c.ProjectContentGrantCreateSchema.parse(input)
       : c.GrantOfferCreateSchema.parse(input);
     if (
       !key ||
       !/^[!-~]{1,128}$/.test(key) ||
-      !body.capabilities.includes('read')
+      !parsed.capabilities.includes('read')
     )
       throw new BadRequestException();
+    // Recipient selector: an account id (unchanged) or an e-mail address. An address is resolved
+    // server side only, to an existing VERIFIED account, with the same canonical e-mail rules as
+    // every other invitation. The caller is authorised and the target validated BEFORE any
+    // outcome about the address is returned, so only an authorised issuer ever learns whether an
+    // account exists. No account, offer, proof or link is created for an address without an
+    // eligible account; the lookup is rate limited per issuer and never returns profile data.
+    const { recipientEmail, ...rest } = parsed;
+    const byEmail = recipientEmail !== undefined;
+    let recipientUserId = parsed.recipientUserId;
+    if (byEmail) {
+      await this.limit.take('grant.offer.email:' + actor.userId, 20);
+      const email = this.identity.canonicalEmail(recipientEmail);
+      const found = await this.identity.byEmail(this.db.client, email);
+      if (!found || !found.emailVerified) {
+        const reason = found
+          ? 'RECIPIENT_NOT_VERIFIED'
+          : 'RECIPIENT_NOT_REGISTERED';
+        return this.collaboration.signed(
+          actor,
+          spaceId,
+          [actor.userId],
+          'grant.offer.create',
+          parsed.id,
+          async (tx, now, locked) => {
+            const authority = await this.issuer(
+              tx,
+              actor,
+              spaceId,
+              actor.userId,
+              undefined,
+              parsed.target,
+              parsed.capabilities,
+              locked,
+            );
+            try {
+              authority.require(tx, spaceId, 'membership.member');
+              await validate(tx, authority, spaceId, parsed.target);
+              if (new Date(parsed.grantExpiresAt) <= now)
+                throw new BadRequestException();
+              throw new ConflictException({ code: reason });
+            } finally {
+              authority.close();
+            }
+          },
+        );
+      }
+      recipientUserId = found.id;
+    }
+    if (recipientUserId === undefined) throw new BadRequestException();
+    const body = { ...rest, recipientUserId };
     const fingerprint = hash(JSON.stringify(body));
     if (!(await this.kernel.recipientUserHint(body.recipientUserId)))
       throw new NotFoundException();
@@ -209,7 +261,13 @@ export class ResourceGrants {
           }
           if (body.recipientUserId === actor.userId)
             throw new BadRequestException();
-          await this.kernel.verifiedRecipient(tx, body.recipientUserId);
+          try {
+            await this.kernel.verifiedRecipient(tx, body.recipientUserId);
+          } catch (error) {
+            if (byEmail && error instanceof NotFoundException)
+              throw new ConflictException({ code: 'RECIPIENT_NOT_ELIGIBLE' });
+            throw error;
+          }
           await validate(tx, authority, spaceId, body.target);
           const expiry = new Date(body.grantExpiresAt);
           if (expiry <= now) throw new BadRequestException();
@@ -245,7 +303,9 @@ export class ResourceGrants {
             },
           });
           if (admission?.state === 'SUSPENDED' || admission?.state === 'ERASED')
-            throw new NotFoundException();
+            throw byEmail
+              ? new ConflictException({ code: 'RECIPIENT_NOT_ELIGIBLE' })
+              : new NotFoundException();
           await this.recipientCeiling(
             tx,
             spaceId,
@@ -686,6 +746,103 @@ export class ResourceGrants {
         } finally {
           a.close();
         }
+      },
+    );
+  }
+  /**
+   * Persistent guest access for one Project: offers (any state) and granted access, newest first.
+   * Reuses the issuer authority of the revoke operations: a row is listed only to a member who
+   * could act on that exact resource and rights, so content access is never widened. Recipients
+   * appear by display name only; proofs, links and e-mail addresses are never returned.
+   */
+  async list(actor: RequestActor, spaceId: string) {
+    return this.kernel.participate(
+      actor,
+      spaceId,
+      [],
+      async (tx, now, locked) => {
+        const custody = await this.kernel.custodySpaceInTransaction(
+          tx,
+          spaceId,
+        );
+        const may = async (target: Target, caps: string[]) => {
+          try {
+            const a = await this.issuer(
+              tx,
+              actor,
+              spaceId,
+              actor.userId,
+              undefined,
+              target,
+              caps,
+              locked,
+            );
+            a.close();
+            return true;
+          } catch (error) {
+            if (
+              error instanceof ForbiddenException ||
+              error instanceof NotFoundException
+            )
+              return false;
+            throw error;
+          }
+        };
+        // Membership is required even when nothing exists to list.
+        if (!(await may({ kind: 'PROJECT', id: spaceId }, ['read'])))
+          throw new NotFoundException();
+        const where = { spaceId: custody, scopeId: spaceId };
+        const [offerRows, grantRows] = await Promise.all([
+          tx.resourceGrantOffer.findMany({
+            where,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: 101,
+          }),
+          tx.resourceGrant.findMany({
+            where,
+            orderBy: [{ expiresAt: 'desc' }, { id: 'desc' }],
+            take: 101,
+          }),
+        ]);
+        const name = async (actorId: string) => {
+          const local = await tx.sharedActor.findUnique({
+            where: { id: actorId },
+          });
+          return local?.userId
+            ? ((await this.identity.display(tx, local.userId))?.name ?? null)
+            : null;
+        };
+        const offers = [];
+        for (const row of offerRows.slice(0, 100)) {
+          if (!(await may(targetOf(row), row.capabilities))) continue;
+          offers.push({
+            ...view(row),
+            recipientName: await name(row.recipientActorId),
+            createdAt: row.createdAt.toISOString(),
+          });
+        }
+        const grants = [];
+        for (const row of grantRows.slice(0, 100)) {
+          const safe = await this.grantView(tx, row.id);
+          if (!(await may(safe.target, safe.capabilities))) continue;
+          const access = await tx.contextAccess.findUnique({
+            where: { id: row.granteeAccessId },
+          });
+          grants.push({
+            ...safe,
+            recipientName: access ? await name(access.actorId) : null,
+            status: row.revokedAt
+              ? ('REVOKED' as const)
+              : row.expiresAt <= now
+                ? ('EXPIRED' as const)
+                : ('ACTIVE' as const),
+          });
+        }
+        return {
+          offers,
+          grants,
+          truncated: offerRows.length > 100 || grantRows.length > 100,
+        };
       },
     );
   }

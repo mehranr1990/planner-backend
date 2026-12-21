@@ -33,6 +33,10 @@ const projectConflictReasons = new Set([
   'RESTORE_EXPIRED',
   'RECOVERY_EXPIRED',
   'RECOVERY_UNAVAILABLE',
+  // P03: explicit e-mail eligibility outcomes, only ever returned to an authorised issuer.
+  'RECIPIENT_NOT_REGISTERED',
+  'RECIPIENT_NOT_VERIFIED',
+  'RECIPIENT_NOT_ELIGIBLE',
 ]);
 // Feature-level Shared gates; they reveal no resource, member or policy content.
 const forbiddenReasons = new Set([
