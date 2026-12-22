@@ -113,9 +113,14 @@ export class CompanySettlementsController {
     query: z.infer<typeof c.CompanySettlementPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const value = c.CompanyFinancialWorkflowVersionPageSchema.strip().parse(
-      await this.flows.versions(actor, id, scopeId, target, query),
-    );
+    const page = await this.flows.versions(actor, id, scopeId, target, query);
+    // Items carry internal row fields; each is reduced to its public schema before the page is validated.
+    const value = c.CompanyFinancialWorkflowVersionPageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyFinancialWorkflowVersionSchema.strip().parse(item),
+      ),
+    });
     void res;
     return value;
   }
@@ -269,9 +274,13 @@ export class CompanySettlementsController {
     query: z.infer<typeof c.CompanySettlementPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const value = c.CompanyFinancialApprovalPageSchema.strip().parse(
-      await this.flows.approvals(actor, id, scopeId, query),
-    );
+    const page = await this.flows.approvals(actor, id, scopeId, query);
+    const value = c.CompanyFinancialApprovalPageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyFinancialApprovalSchema.strip().parse(item),
+      ),
+    });
     void res;
     return value;
   }
@@ -298,9 +307,13 @@ export class CompanySettlementsController {
     query: z.infer<typeof c.CompanySettlementPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const value = c.CompanyFinancialApprovalEventPageSchema.strip().parse(
-      await this.flows.events(actor, id, scopeId, target, query),
-    );
+    const page = await this.flows.events(actor, id, scopeId, target, query);
+    const value = c.CompanyFinancialApprovalEventPageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyFinancialApprovalEventSchema.strip().parse(item),
+      ),
+    });
     void res;
     return value;
   }

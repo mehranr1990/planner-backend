@@ -929,6 +929,103 @@ describe('P4-04 exact Company finance and receipt privacy', () => {
       .expect(201);
     expect(response.body.state).toBe('DRAFT');
   });
+  it('lists chain versions, approvals, history and timeline over HTTP, shows participants the active category names and exposes reviewed finance reasons', async () => {
+    const f = await setup(),
+      { w, v } = await workflow(f),
+      base = '/api/v1/companies/' + f.co.id + '/contexts/' + f.co.id;
+    const read = (url: string, who: Person) =>
+      request(app.getHttpServer())
+        .get(base + url)
+        .set('Cookie', who.cookie);
+    const versions = await read(
+      '/finance/approval-workflows/' + w.id + '/versions',
+      owner,
+    ).expect(200);
+    expect(
+      versions.body.items.map((item: { id: string }) => item.id),
+    ).toContain(v.id);
+    expect(versions.body.items[0]).not.toHaveProperty('createdByActorId');
+    const r = await reimburse.create(
+      member.actor,
+      f.co.id,
+      f.co.id,
+      { id: randomUUID(), expenseId: f.expense.id, amount: '20.00' },
+      randomUUID(),
+    );
+    const a = await flows.reimbursementSubmit(
+      member.actor,
+      f.co.id,
+      f.co.id,
+      r.id,
+      1,
+      { workflowVersionId: v.id },
+    );
+    const approvals = await read('/finance/approvals', owner).expect(200);
+    const row = approvals.body.items.find(
+      (item: { id: string }) => item.id === a.id,
+    );
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('fingerprint');
+    expect(row).not.toHaveProperty('requesterAccessId');
+    const history = await read(
+      '/finance/approvals/' + a.id + '/history',
+      owner,
+    ).expect(200);
+    expect(
+      history.body.items.map((item: { action: string }) => item.action),
+    ).toContain('SUBMIT');
+    const timeline = await read(
+      '/finance/approvals/' + a.id + '/timeline',
+      owner,
+    ).expect(200);
+    expect(timeline.body.items.length).toBeGreaterThan(0);
+    // A participant who may file an expense reads the active category names; an archived one stays hidden from them.
+    const archived = await finance.categoryCreate(
+      owner.actor,
+      f.co.id,
+      f.co.id,
+      { id: randomUUID(), title: 'Retired' },
+      randomUUID(),
+    );
+    await finance.categoryPatch(owner.actor, f.co.id, f.co.id, archived.id, 1, {
+      archived: true,
+    });
+    const participant = await read('/finance/categories', member).expect(200);
+    expect(
+      participant.body.items.map((item: { title: string }) => item.title),
+    ).toEqual(['Expenses']);
+    const manager = await read('/finance/categories', owner).expect(200);
+    expect(manager.body.items).toHaveLength(2);
+    await read('/finance/categories', viewer).expect(403);
+    // A refusal that follows from a finance rule names it (reviewed allowlist): no published policy applies to this draft.
+    const draft = await finance.expenseCreate(
+      member.actor,
+      f.co.id,
+      f.co.id,
+      {
+        id: randomUUID(),
+        amount: '5.00',
+        currency: 'USD',
+        categoryId: f.category.id,
+        occurredDate: '2026-11-07',
+        timezone: 'UTC',
+        vendor: null,
+        payer: null,
+        projectReferenceId: null,
+        allocations: [],
+      },
+      randomUUID(),
+    );
+    const refused = await request(app.getHttpServer())
+      .post(base + '/finance/expenses/' + draft.id + '/submit-by-policy')
+      .set('Origin', origin)
+      .set('Cookie', member.cookie)
+      .set('If-Match', '"1"');
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.details).toEqual([
+      { path: '', code: 'APPROVAL_POLICY_REQUIRED' },
+    ]);
+  });
   it('requires distinct requestor and payer approvers even when they are financial managers', async () => {
     const f = await setup();
     await companies.changeMember(

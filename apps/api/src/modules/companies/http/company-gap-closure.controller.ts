@@ -1141,9 +1141,13 @@ export class CompanyGapClosureController {
     q: z.infer<typeof c.CompanyGapPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = c.CompanyApprovalTimelinePageSchema.strip().parse(
-      await this.approvals.timeline(a, id, scopeId, approvalId, q),
-    );
+    const page = await this.approvals.timeline(a, id, scopeId, approvalId, q);
+    const result = c.CompanyApprovalTimelinePageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyApprovalTimelineEventSchema.strip().parse(item),
+      ),
+    });
     if ('revision' in result && typeof result.revision === 'number')
       res.setHeader('ETag', revisionTag(result.revision));
     return result;

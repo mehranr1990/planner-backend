@@ -186,11 +186,16 @@ export class CompanyFinanceService {
   }
   categories(actor: RequestActor, id: string, scopeId: string, q: StaffPage) {
     return this.read(actor, id, scopeId, async (s) => {
-      this.op.manage(s);
+      // Managers see every category; a participant who may file an expense reads the active names only.
+      const manager = this.manager(s);
+      if (!manager) this.eligible(s);
       return this.op.page(s, 'finance.categories', q, async () =>
         (
           await s.tx.companyExpenseCategory.findMany({
-            where: this.op.where(s),
+            where: {
+              ...this.op.where(s),
+              ...(manager ? {} : { archived: false }),
+            },
           })
         ).map(dates),
       );

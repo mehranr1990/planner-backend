@@ -37,11 +37,28 @@ const projectConflictReasons = new Set([
   'RECIPIENT_NOT_REGISTERED',
   'RECIPIENT_NOT_VERIFIED',
   'RECIPIENT_NOT_ELIGIBLE',
+  // P06-A: reviewed Company finance routing outcomes, returned only to a member who may act on the request.
+  'APPROVAL_POLICY_REQUIRED',
+  'APPROVAL_POLICY_AMBIGUOUS',
+  'APPROVAL_POLICY_WORKFLOW_MISMATCH',
+  'APPROVAL_POLICY_OVERLAP',
+  'APPROVAL_POLICY_CRITERIA_INVALID',
+  'APPROVAL_ALREADY_BOUND',
+  'PUBLISHED_WORKFLOW_REQUIRED',
+  'ESCALATION_DESTINATION_REQUIRED',
+  'WORKFLOW_KIND_MISMATCH',
+  'CONTROLLED_FINANCIAL_APPROVAL_REQUIRED',
+  'FINANCIAL_SOURCE_CHANGED',
+  'RECEIPT_NOT_READY',
+  'COMPANY_CURRENCY_REQUIRED',
+  'INVALID_EXACT_MONEY',
 ]);
 // Feature-level Shared gates; they reveal no resource, member or policy content.
 const forbiddenReasons = new Set([
   'SHARED_ACTIVATION_GATED',
   'SHARED_RETENTION_UNAVAILABLE',
+  // P06-A: a person may not hold two stages of one approval.
+  'DISTINCT_STAGE_ACTORS_REQUIRED',
 ]);
 const publicReasons: Partial<Record<number, Set<string>>> = {
   403: forbiddenReasons,
