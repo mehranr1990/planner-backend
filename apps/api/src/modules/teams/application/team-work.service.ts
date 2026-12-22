@@ -26,6 +26,7 @@ import { SharedCalendar } from '../../calendar/public/index.js';
 import type { SharedCalendarCommand } from '../../calendar/public/index.js';
 import { TeamProjects } from '../../projects/public/index.js';
 import { TeamsService } from './teams.service.js';
+import { assertOwnTaskOrManager } from './team-task-ownership.js';
 import { MeetingKernel } from '../../meetings/public/index.js';
 const hash = (v: unknown) =>
   createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -83,7 +84,20 @@ export class TeamWorkService {
         ...extra,
       ],
       work,
+      undefined,
+      // Optional: a work manager may edit any task; everyone else only their own (see guardEdit).
+      [this.request(id, 'work.manage')],
     );
+  }
+  /** Members edit only tasks they created or are assigned; work managers edit any. */
+  private async guardEdit(
+    tx: Tx,
+    a: SharedAuthority,
+    id: string,
+    sourceId: string,
+  ) {
+    const task = await this.tasks.read(tx, a, id, sourceId);
+    await assertOwnTaskOrManager(tx, a, id, task, a.has(tx, id, 'work.manage'));
   }
   private async effect(
     tx: Tx,
@@ -254,6 +268,12 @@ export class TeamWorkService {
       id,
       cap,
       async (tx, a) => {
+        if (
+          body.title !== undefined ||
+          body.description !== undefined ||
+          body.priority !== undefined
+        )
+          await this.guardEdit(tx, a, id, sourceId);
         await this.once(
           tx,
           a,
@@ -385,6 +405,7 @@ export class TeamWorkService {
       id,
       input ? 'task.update' : 'task.read',
       async (tx, a) => {
+        if (input) await this.guardEdit(tx, a, id, sourceId);
         const row = await this.tasks.schedule(tx, a, id, sourceId, input);
         if (input)
           await this.effect(

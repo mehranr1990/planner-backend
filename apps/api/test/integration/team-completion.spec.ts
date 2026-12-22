@@ -875,8 +875,21 @@ describe('Team completion: settings, presence, check-ins, recognition, feedback 
       insights = app.get(TeamInsightsService),
       analytics = app.get(TeamAnalyticsService);
     const { t, m } = await crew();
-    const task = await work.createTask(
+    // A Member changes only their own tasks; the Owner (work manager) changes any.
+    const others = await work.createTask(
       owner.actor,
+      t.id,
+      { id: randomUUID(), title: "Owner's task", priority: 'NONE' },
+      randomUUID(),
+    );
+    await expect(
+      ops.setPoints(member.actor, t.id, others.id, 1, { points: 5 }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(
+      await ops.setPoints(owner.actor, t.id, others.id, 1, { points: 8 }),
+    ).toMatchObject({ points: 8 });
+    const task = await work.createTask(
+      member.actor,
       t.id,
       { id: randomUUID(), title: 'Pointed', priority: 'NONE' },
       randomUUID(),
@@ -2003,9 +2016,13 @@ describe('Team completion: settings, presence, check-ins, recognition, feedback 
         recurrenceKey: '2030-01-08T09:00',
       }),
     ).toMatchObject({ accepted: 0, maybe: 1 });
-    await expect(
-      meetings.summary(member.actor, t.id, meeting.id, {}),
-    ).rejects.toMatchObject({ status: 403 });
+    // Aggregate counts are visible to every Team member; individual invitations stay with the recipient and managers.
+    expect(
+      await meetings.summary(member.actor, t.id, meeting.id, {}),
+    ).toMatchObject({ accepted: 1, maybe: 0 });
+    expect(
+      await meetings.summary(viewer.actor, t.id, meeting.id, {}),
+    ).toMatchObject({ accepted: 1, maybe: 0 });
     await work.calendarCommand(
       owner.actor,
       t.id,

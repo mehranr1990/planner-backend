@@ -1,3 +1,4 @@
+import { assertOwnTaskOrManager } from './team-task-ownership.js';
 import {
   Inject,
   Injectable,
@@ -765,7 +766,13 @@ export class TeamOperationsService {
       'team.task.points',
       sourceId,
       async (s) => {
-        await this.tasks.read(s.tx, s.a, id, sourceId);
+        await assertOwnTaskOrManager(
+          s.tx,
+          s.a,
+          id,
+          await this.tasks.read(s.tx, s.a, id, sourceId),
+          await this.manager(s),
+        );
         const scope = this.op.scope(s),
           before = await s.tx.teamTaskPoints.findUnique({
             where: {

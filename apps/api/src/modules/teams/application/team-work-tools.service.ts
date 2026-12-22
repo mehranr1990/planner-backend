@@ -11,6 +11,7 @@ import type { TaskToolContext } from '../../tasks/public/index.js';
 import { SharedGoals } from '../../goals/public/index.js';
 import { TeamInteractionContext } from './team-interaction.context.js';
 import type { Interaction } from './team-interaction.context.js';
+import { assertOwnTaskOrManager } from './team-task-ownership.js';
 /**
  * Team task checklists, blockedBy dependencies, readiness and the TM-12 export
  * snapshot. Everything runs through the shared Task/dependency engines; Team
@@ -63,6 +64,18 @@ export class TeamWorkToolsService {
       'team.task.checklist',
       taskId,
       async (s) => {
+        const me = this.op.access(s);
+        await assertOwnTaskOrManager(
+          s.tx,
+          s.a,
+          s.id,
+          await this.tasks.read(s.tx, s.a, s.id, taskId),
+          await this.op.eligible(
+            s,
+            { accessId: me.accessId, generation: me.generation },
+            'WORK',
+          ),
+        );
         await this.work.changeChecklist(
           s.tx,
           s.a,

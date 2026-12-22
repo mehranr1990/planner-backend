@@ -360,15 +360,7 @@ export class TeamMeetingsService {
   ) {
     return this.op.read(actor, id, async (s) => {
       const meeting = await this.row(s, meetingId);
-      const me = this.op.access(s);
-      if (
-        !(await this.op.eligible(
-          s,
-          { accessId: me.accessId, generation: me.generation },
-          'WORK',
-        ))
-      )
-        throw new ForbiddenException();
+      // Aggregate counts only (no names): visible to every member who can read the Team, Viewers included.
       await this.occurrence(s, meeting, q.recurrenceKey ?? null);
       const rows = await s.tx.teamMeetingInvitation.findMany({
         where: {

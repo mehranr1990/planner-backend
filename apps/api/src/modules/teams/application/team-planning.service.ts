@@ -17,6 +17,7 @@ import type { SharedRequest } from '../../spaces/public/index.js';
 import { SharedTasks, SharedTaskWork } from '../../tasks/public/index.js';
 import { localKey } from '../../calendar/public/index.js';
 import { TeamsService } from './teams.service.js';
+import { assertOwnTaskOrManager } from './team-task-ownership.js';
 import { addDays, boardState, engineStatus } from '../domain/collaboration.js';
 import type { BoardState, TaskStatus } from '../domain/collaboration.js';
 type Tx = Prisma.TransactionClient;
@@ -55,6 +56,8 @@ export class TeamPlanningService {
         allowArchived: read,
       })),
       work,
+      undefined,
+      [{ ...request(id, 'work.manage') }],
     );
   }
   private async effect(
@@ -209,6 +212,13 @@ export class TeamPlanningService {
   ) {
     const body = c.TeamTaskEstimateInputSchema.parse(input);
     return this.run(actor, id, ['task.update'], async (tx, a) => {
+      await assertOwnTaskOrManager(
+        tx,
+        a,
+        id,
+        await this.tasks.read(tx, a, id, sourceId),
+        a.has(tx, id, 'work.manage'),
+      );
       await this.work.estimate(
         tx,
         a,
