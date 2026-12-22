@@ -271,9 +271,20 @@ export class CompanyFinanceController {
     query: z.infer<typeof c.CompanyFinancePageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const value = c.CompanyCommitmentPageSchema.strip().parse(
-      await this.finance.commitments(actor, id, scopeId, budgetId, query),
+    const page = await this.finance.commitments(
+      actor,
+      id,
+      scopeId,
+      budgetId,
+      query,
     );
+    // Items carry internal row fields; each is reduced to its public schema before the page is validated.
+    const value = c.CompanyCommitmentPageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyCommitmentSchema.strip().parse(item),
+      ),
+    });
     void res;
     return value;
   }

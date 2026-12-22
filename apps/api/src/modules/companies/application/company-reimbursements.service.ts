@@ -505,17 +505,25 @@ export class CompanyReimbursementsService implements OnModuleInit {
     q: StaffPage,
   ) {
     return this.finance.read(actor, id, scopeId, async (s) => {
-      this.op.manage(s);
-      await this.finance.expenseRow(s, expenseId);
+      // Managers read every balance of the expense in their context; any other participant reads only their own.
+      // A non-manager never learns whether somebody else's expense exists: they get only their own buckets, possibly none.
+      const manager = this.finance.manager(s);
+      if (manager) await this.finance.expenseRow(s, expenseId);
       return this.op.page(
         s,
-        'reimbursement.balances:' + expenseId,
+        'reimbursement.balances:' +
+          expenseId +
+          (manager ? '' : ':' + s.me.actorId),
         q,
         async () =>
           Promise.all(
             (
               await s.tx.companyReimbursementBucket.findMany({
-                where: { ...this.op.where(s), expenseId },
+                where: {
+                  ...this.op.where(s),
+                  expenseId,
+                  ...(manager ? {} : { beneficiaryActorId: s.me.actorId }),
+                },
               })
             ).map((b) => this.balanceView(s, b)),
           ),

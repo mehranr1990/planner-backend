@@ -52,6 +52,21 @@ const projectConflictReasons = new Set([
   'RECEIPT_NOT_READY',
   'COMPANY_CURRENCY_REQUIRED',
   'INVALID_EXACT_MONEY',
+  // P06-B: reviewed reimbursement, payment-run and budget outcomes. Each is a fixed code; no amount, identifier or name is forwarded.
+  'EFFECTIVE_APPROVED_EXPENSE_REQUIRED',
+  'REIMBURSEMENT_SOURCE_SUPERSEDED',
+  'REIMBURSEMENT_BALANCE_CONFLICT',
+  'DUPLICATE_ITEM',
+  'NOT_ELIGIBLE',
+  'COMPANY_CURRENCY_MISMATCH',
+  'RUN_CLOSED',
+  'RUN_ITEM_CHANGED',
+  'BUDGET_LIMIT_EXCEEDED',
+  'BUDGET_CHANGE_APPROVAL_REQUIRED',
+  'BUDGET_CHANGE_PENDING',
+  'BUDGET_CHANGE_CLOSED',
+  'BUDGET_CHANGED',
+  'COMMITMENT_EXHAUSTED',
 ]);
 // Feature-level Shared gates; they reveal no resource, member or policy content.
 const forbiddenReasons = new Set([
@@ -59,6 +74,9 @@ const forbiddenReasons = new Set([
   'SHARED_RETENTION_UNAVAILABLE',
   // P06-A: a person may not hold two stages of one approval.
   'DISTINCT_STAGE_ACTORS_REQUIRED',
+  // P06-B: the caller is the beneficiary or requester of the item they tried to pay or decide.
+  'SELF_APPROVAL_FORBIDDEN',
+  'SELF_PAYMENT_FORBIDDEN',
 ]);
 const publicReasons: Partial<Record<number, Set<string>>> = {
   403: forbiddenReasons,

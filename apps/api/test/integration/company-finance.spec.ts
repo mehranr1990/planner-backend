@@ -433,6 +433,32 @@ describe('P4-03 exact Company finance and receipt privacy', () => {
       }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+  it('lists budget commitments over HTTP with public fields only', async () => {
+    const f = await setup();
+    const c = await finance.commitmentCreate(
+      owner.actor,
+      f.co.id,
+      f.co.id,
+      f.budget.id,
+      { id: randomUUID(), amount: '30.00' },
+      randomUUID(),
+    );
+    const response = await request(app.getHttpServer())
+      .get(
+        '/api/v1/companies/' +
+          f.co.id +
+          '/contexts/' +
+          f.co.id +
+          '/finance/budgets/' +
+          f.budget.id +
+          '/commitments',
+      )
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(response.body.items).toHaveLength(1);
+    expect(response.body.items[0].id).toBe(c.id);
+    expect(response.body.items[0].remaining).toBe('30.00');
+  });
   it('rejects over-reservation and reductions below encumbered totals without unresolved intent', async () => {
     const f = await setup();
     await finance.commitmentCreate(

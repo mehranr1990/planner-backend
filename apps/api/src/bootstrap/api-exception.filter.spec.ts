@@ -54,6 +54,70 @@ it.each([
   },
 );
 
+it.each([
+  'NOT_ELIGIBLE',
+  'RUN_CLOSED',
+  'RUN_ITEM_CHANGED',
+  'REIMBURSEMENT_BALANCE_CONFLICT',
+  'REIMBURSEMENT_SOURCE_SUPERSEDED',
+  'EFFECTIVE_APPROVED_EXPENSE_REQUIRED',
+  'DUPLICATE_ITEM',
+  'COMPANY_CURRENCY_MISMATCH',
+  'BUDGET_LIMIT_EXCEEDED',
+  'BUDGET_CHANGE_APPROVAL_REQUIRED',
+  'BUDGET_CHANGE_PENDING',
+  'BUDGET_CHANGE_CLOSED',
+  'BUDGET_CHANGED',
+  'COMMITMENT_EXHAUSTED',
+])(
+  'exposes the reviewed P06-B %s reason without any amount, identifier or name',
+  (code) => {
+    const { body, id } = reply(
+      new ConflictException({
+        code,
+        reimbursementId: 'private-id',
+        amount: '123.45',
+        message: 'private SQL',
+      }),
+    );
+    expect(body).toEqual({
+      error: {
+        code: 'CONFLICT',
+        message: 'Resource conflict',
+        requestId: id,
+        details: [{ path: '', code }],
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(/private|123\.45/);
+  },
+);
+
+it.each(['SELF_APPROVAL_FORBIDDEN', 'SELF_PAYMENT_FORBIDDEN'])(
+  'exposes the reviewed P06-B %s reason with the generic forbidden envelope',
+  (code) => {
+    const { body, id } = reply(
+      new ForbiddenException({ code, accessId: 'private-id' }),
+    );
+    expect(body).toEqual({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Access denied',
+        requestId: id,
+        details: [{ path: '', code }],
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(/private/);
+  },
+);
+
+it('does not publish a payment reason on a status it was not reviewed for', () => {
+  for (const exception of [
+    new ForbiddenException({ code: 'NOT_ELIGIBLE' }),
+    new ConflictException({ code: 'SELF_PAYMENT_FORBIDDEN' }),
+  ])
+    expect(reply(exception).body.error.details).toBeUndefined();
+});
+
 it.each(['SHARED_ACTIVATION_GATED', 'SHARED_RETENTION_UNAVAILABLE'])(
   'exposes only the reviewed %s gate with the generic forbidden envelope',
   (code) => {

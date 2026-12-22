@@ -564,6 +564,106 @@ describe('P4-04 exact Company finance and receipt privacy', () => {
       '0.00',
     ]);
   });
+  it('lists reimbursement balances, payment records and corrections over HTTP with public fields only', async () => {
+    const f = await setup(),
+      r = await requestApproved(f),
+      p = await payment(f, r.id);
+    await reimburse.paymentDecision(member.actor, f.co.id, f.co.id, p.id, 1, {
+      decision: 'ACKNOWLEDGE',
+    });
+    await reimburse.proposeCorrection(
+      admin.actor,
+      f.co.id,
+      f.co.id,
+      p.id,
+      { id: randomUUID(), amount: '10.00', reason: 'Record correction only' },
+      randomUUID(),
+    );
+    const base = '/api/v1/companies/' + f.co.id + '/contexts/' + f.co.id;
+    const read = (url: string, who: Person) =>
+      request(app.getHttpServer())
+        .get(base + url)
+        .set('Cookie', who.cookie);
+    const balances = await read(
+      '/expenses/' + f.expense.id + '/reimbursement-balances',
+      owner,
+    ).expect(200);
+    expect(balances.body.items).toHaveLength(1);
+    expect(balances.body.items[0].entitlement).toBeDefined();
+    expect(balances.body.items[0]).not.toHaveProperty('fingerprint');
+    const payments = await read(
+      '/reimbursements/' + r.id + '/payment-acknowledgements',
+      member,
+    ).expect(200);
+    expect(payments.body.items[0].id).toBe(p.id);
+    expect(payments.body.items[0]).not.toHaveProperty('authorAccessId');
+    const corrections = await read(
+      '/payment-acknowledgements/' + p.id + '/corrections',
+      member,
+    ).expect(200);
+    expect(corrections.body.items).toHaveLength(1);
+    expect(corrections.body.items[0]).not.toHaveProperty('authorAccessId');
+  });
+  it('lets a participant read only their own reimbursement balance and nobody else’s', async () => {
+    const f = await setup(),
+      r = await requestApproved(f);
+    const url =
+      '/api/v1/companies/' +
+      f.co.id +
+      '/contexts/' +
+      f.co.id +
+      '/expenses/' +
+      f.expense.id +
+      '/reimbursement-balances';
+    const read = (who: Person) =>
+      request(app.getHttpServer()).get(url).set('Cookie', who.cookie);
+    const own = await read(member).expect(200);
+    expect(own.body.items).toHaveLength(1);
+    expect(own.body.items[0].reserved).toBe(r.reserved);
+    expect(own.body.items[0]).not.toHaveProperty('fingerprint');
+    const manager = await read(owner).expect(200);
+    expect(manager.body.items).toHaveLength(1);
+    // Another participant sees none of it, and cannot tell whether the expense exists.
+    const other = await read(viewer).expect(200);
+    expect(other.body.items).toEqual([]);
+    const unknown = await request(app.getHttpServer())
+      .get(url.replace(f.expense.id, randomUUID()))
+      .set('Cookie', viewer.cookie)
+      .expect(200);
+    expect(unknown.body.items).toEqual([]);
+    await expect(
+      reimburse.balances(outsider.actor, f.co.id, f.co.id, f.expense.id, {
+        limit: 10,
+      }),
+    ).rejects.toThrow();
+  });
+  it('exposes reviewed reimbursement and payment refusal reasons and nothing else', async () => {
+    const f = await setup(),
+      r = await requestApproved(f);
+    const draft = await reimburse.create(
+      f.payerWho.actor,
+      f.co.id,
+      f.co.id,
+      { id: randomUUID(), expenseId: f.expense.id, amount: '5.00' },
+      randomUUID(),
+    );
+    const base = '/api/v1/companies/' + f.co.id + '/contexts/' + f.co.id;
+    const refusal = await request(app.getHttpServer())
+      .post(base + '/finance/payment-runs')
+      .set('Cookie', owner.cookie)
+      .set('Origin', 'http://localhost:3000')
+      .set('Idempotency-Key', randomUUID())
+      .send({
+        id: randomUUID(),
+        label: 'Bad run',
+        reimbursementIds: [draft.id],
+      });
+    expect(refusal.status).toBe(409);
+    expect(refusal.body.error.details).toEqual([
+      { path: '', code: 'NOT_ELIGIBLE' },
+    ]);
+    expect(JSON.stringify(refusal.body)).not.toContain(r.id);
+  });
   it('corrects acknowledged evidence with append-only two-party records', async () => {
     const f = await setup(),
       r = await requestApproved(f),

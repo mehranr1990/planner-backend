@@ -497,9 +497,20 @@ export class CompanySettlementsController {
     query: z.infer<typeof c.CompanySettlementPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const value = c.CompanyReimbursementBalancePageSchema.strip().parse(
-      await this.reimbursements.balances(actor, id, scopeId, target, query),
+    const page = await this.reimbursements.balances(
+      actor,
+      id,
+      scopeId,
+      target,
+      query,
     );
+    // Items carry internal row fields; each is reduced to its public schema before the page is validated.
+    const value = c.CompanyReimbursementBalancePageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyReimbursementBalanceSchema.strip().parse(item),
+      ),
+    });
     void res;
     return value;
   }
@@ -536,9 +547,19 @@ export class CompanySettlementsController {
     query: z.infer<typeof c.CompanySettlementPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const value = c.CompanyPaymentAcknowledgementPageSchema.strip().parse(
-      await this.reimbursements.payments(actor, id, scopeId, target, query),
+    const page = await this.reimbursements.payments(
+      actor,
+      id,
+      scopeId,
+      target,
+      query,
     );
+    const value = c.CompanyPaymentAcknowledgementPageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyPaymentAcknowledgementSchema.strip().parse(item),
+      ),
+    });
     void res;
     return value;
   }
@@ -642,9 +663,19 @@ export class CompanySettlementsController {
     query: z.infer<typeof c.CompanySettlementPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const value = c.CompanyAcknowledgementCorrectionPageSchema.strip().parse(
-      await this.reimbursements.corrections(actor, id, scopeId, target, query),
+    const page = await this.reimbursements.corrections(
+      actor,
+      id,
+      scopeId,
+      target,
+      query,
     );
+    const value = c.CompanyAcknowledgementCorrectionPageSchema.strip().parse({
+      ...page,
+      items: page.items.map((item) =>
+        c.CompanyAcknowledgementCorrectionSchema.strip().parse(item),
+      ),
+    });
     void res;
     return value;
   }
