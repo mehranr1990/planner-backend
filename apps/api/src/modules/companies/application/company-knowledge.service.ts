@@ -120,9 +120,21 @@ export class CompanyKnowledgeService {
     await this.ancestors(s, d.folderId, mutable ? false : this.manager(s));
     if ((mutable || !this.manager(s)) && d.archived)
       throw new NotFoundException();
-    if (!this.manager(s) && !d.publishedVersionId)
+    if (
+      !this.manager(s) &&
+      !d.publishedVersionId &&
+      !(await this.pagePublished(s, d.id))
+    )
       throw new NotFoundException();
     return d;
+  }
+  /** A Markdown page counts as published for members only via its setting's publishedNumber (never a file version). */
+  private async pagePublished(s: StaffContext, documentId: string) {
+    const setting = await s.tx.companyKnowledgeSetting.findFirst({
+      where: { ...this.op.where(s), documentId },
+      select: { publishedNumber: true },
+    });
+    return setting?.publishedNumber != null;
   }
   async version(
     s: StaffContext,
@@ -174,7 +186,13 @@ export class CompanyKnowledgeService {
   async documentView(s: StaffContext, d: CompanyKnowledgeDocument) {
     if (this.manager(s))
       return c.CompanyKnowledgeDocumentSchema.strip().parse(dates(d));
-    const { v } = await this.version(s, d.id, d.publishedVersionId!);
+    if (!d.publishedVersionId)
+      // Markdown-only published page: no file version exists, so expose the document's own fields.
+      return c.CompanyKnowledgeDocumentSchema.strip().parse({
+        ...dates(d),
+        archived: false,
+      });
+    const { v } = await this.version(s, d.id, d.publishedVersionId);
     return c.CompanyKnowledgeDocumentSchema.parse({
       id: d.id,
       spaceId: d.spaceId,
@@ -293,11 +311,21 @@ export class CompanyKnowledgeService {
           if (rows.length > 1000) throw new PayloadTooLargeException();
           const visible = new Set<string>();
           if (!this.manager(s)) {
+            const pageIds = (
+              await s.tx.companyKnowledgeSetting.findMany({
+                where: { ...this.op.where(s), publishedNumber: { not: null } },
+                select: { documentId: true },
+                take: 1001,
+              })
+            ).map((p) => p.documentId);
             for (const d of await s.tx.companyKnowledgeDocument.findMany({
               where: {
                 ...this.op.where(s),
                 archived: false,
-                publishedVersionId: { not: null },
+                OR: [
+                  { publishedVersionId: { not: null } },
+                  { id: { in: pageIds } },
+                ],
               },
               take: 1001,
             })) {

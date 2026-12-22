@@ -67,6 +67,13 @@ const projectConflictReasons = new Set([
   'BUDGET_CHANGE_CLOSED',
   'BUDGET_CHANGED',
   'COMMITMENT_EXHAUSTED',
+  // P06-C: reviewed resource, workflow and custody outcomes; fixed codes only (STALE_REVISION stays unpublished).
+  'RESOURCE_UNAVAILABLE',
+  'RESOURCE_APPROVAL_WORKFLOW_REQUIRED',
+  'PHYSICAL_ASSET_REQUIRED',
+  'WORKFLOW_VERSION_IMMUTABLE',
+  'ASSET_TAG_CONFLICT',
+  'RETURN_DATE_INVALID',
 ]);
 // Feature-level Shared gates; they reveal no resource, member or policy content.
 const forbiddenReasons = new Set([
@@ -77,6 +84,8 @@ const forbiddenReasons = new Set([
   // P06-B: the caller is the beneficiary or requester of the item they tried to pay or decide.
   'SELF_APPROVAL_FORBIDDEN',
   'SELF_PAYMENT_FORBIDDEN',
+  // P06-C: the caller's role does not match the pending approval step.
+  'APPROVAL_ROLE_REQUIRED',
 ]);
 const publicReasons: Partial<Record<number, Set<string>>> = {
   403: forbiddenReasons,

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  NotFoundException,
   HttpException,
 } from '@nestjs/common';
 import { expect, it, vi } from 'vitest';
@@ -109,6 +110,64 @@ it.each(['SELF_APPROVAL_FORBIDDEN', 'SELF_PAYMENT_FORBIDDEN'])(
     expect(JSON.stringify(body)).not.toMatch(/private/);
   },
 );
+
+it.each([
+  'RESOURCE_UNAVAILABLE',
+  'RESOURCE_APPROVAL_WORKFLOW_REQUIRED',
+  'PHYSICAL_ASSET_REQUIRED',
+  'WORKFLOW_VERSION_IMMUTABLE',
+  'ASSET_TAG_CONFLICT',
+  'RETURN_DATE_INVALID',
+])(
+  'exposes the reviewed P06-C %s reason without any identifier or detail',
+  (code) => {
+    const { body, id } = reply(
+      new ConflictException({
+        code,
+        resourceId: 'private-id',
+        assetTag: 'private-tag',
+        message: 'private SQL',
+      }),
+    );
+    expect(body).toEqual({
+      error: {
+        code: 'CONFLICT',
+        message: 'Resource conflict',
+        requestId: id,
+        details: [{ path: '', code }],
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(/private/);
+  },
+);
+
+it('exposes the reviewed APPROVAL_ROLE_REQUIRED reason only as a forbidden envelope', () => {
+  const { body, id } = reply(
+    new ForbiddenException({
+      code: 'APPROVAL_ROLE_REQUIRED',
+      accessId: 'private-id',
+    }),
+  );
+  expect(body).toEqual({
+    error: {
+      code: 'FORBIDDEN',
+      message: 'Access denied',
+      requestId: id,
+      details: [{ path: '', code: 'APPROVAL_ROLE_REQUIRED' }],
+    },
+  });
+  expect(JSON.stringify(body)).not.toMatch(/private/);
+});
+
+it('keeps STALE_REVISION unpublished and does not publish a P06-C reason on another status', () => {
+  for (const exception of [
+    new ConflictException({ code: 'STALE_REVISION' }),
+    new ForbiddenException({ code: 'RESOURCE_UNAVAILABLE' }),
+    new NotFoundException({ code: 'RESOURCE_UNAVAILABLE' }),
+    new ConflictException({ code: 'APPROVAL_ROLE_REQUIRED' }),
+  ])
+    expect(reply(exception).body.error.details).toBeUndefined();
+});
 
 it('does not publish a payment reason on a status it was not reviewed for', () => {
   for (const exception of [

@@ -1401,6 +1401,171 @@ describe('Company Backend completion: currency, directory, KPIs, resource approv
     ).toBe(1);
   });
 
+  it('P06-C: members discover and read only the published Markdown page through folders, list, search and detail', async () => {
+    const knowledge = app.get(CompanyKnowledgeService),
+      pages = app.get(CompanyKnowledgePagesService);
+    const { co } = await fixture();
+    const dept = await companies.createContext(
+      owner.actor,
+      co.id,
+      null,
+      { id: randomUUID(), title: 'Other department', description: null },
+      randomUUID(),
+    );
+    const folder = await knowledge.folderCreate(
+      owner.actor,
+      co.id,
+      co.id,
+      { id: randomUUID(), parentId: null, title: 'Md folder' },
+      randomUUID(),
+    );
+    const doc = await knowledge.documentCreate(
+      owner.actor,
+      co.id,
+      co.id,
+      {
+        id: randomUUID(),
+        folderId: folder.id,
+        title: 'Zebra page',
+        description: null,
+      },
+      randomUUID(),
+    );
+    const q = { limit: 25 },
+      list = async (who: Person, search?: string) =>
+        (
+          await knowledge.documents(who.actor, co.id, co.id, {
+            ...q,
+            ...(search ? { search } : {}),
+          })
+        ).items.map((d) => d.id),
+      tree = async (who: Person) =>
+        (await knowledge.folders(who.actor, co.id, co.id, q)).items.map(
+          (f) => f.id,
+        );
+    const p0 = await pages.page(owner.actor, co.id, co.id, doc.id);
+    const v1 = await pages.save(
+      owner.actor,
+      co.id,
+      co.id,
+      doc.id,
+      p0.revision,
+      {
+        body: 'published body',
+        note: null,
+      },
+    );
+    // (a) draft page is invisible to members.
+    expect(await list(member)).not.toContain(doc.id);
+    expect(await tree(member)).not.toContain(folder.id);
+    await expect(
+      knowledge.detail(member.actor, co.id, co.id, doc.id),
+    ).rejects.toMatchObject({ status: 404 });
+    // (b) published page is discoverable.
+    const pub = await pages.publish(
+      owner.actor,
+      co.id,
+      co.id,
+      doc.id,
+      v1.revision,
+      { number: 1, ackRequired: false },
+    );
+    expect(await list(member)).toContain(doc.id);
+    expect(await list(member, 'zebra')).toContain(doc.id);
+    expect(await list(member, 'nomatch-xyz')).not.toContain(doc.id);
+    expect(await tree(member)).toContain(folder.id);
+    expect(
+      await knowledge.detail(member.actor, co.id, co.id, doc.id),
+    ).toMatchObject({
+      id: doc.id,
+      title: 'Zebra page',
+      archived: false,
+      publishedVersionId: null,
+    });
+    // (c) a newer unpublished draft stays hidden from members.
+    const v2 = await pages.save(
+      owner.actor,
+      co.id,
+      co.id,
+      doc.id,
+      pub.revision,
+      {
+        body: 'draft body',
+        note: null,
+      },
+    );
+    expect(v2.number).toBe(2);
+    expect(await pages.page(member.actor, co.id, co.id, doc.id)).toMatchObject({
+      number: 1,
+      body: 'published body',
+      publishedNumber: 1,
+    });
+    await expect(
+      pages.page(member.actor, co.id, co.id, doc.id, 2),
+    ).rejects.toThrow();
+    // (e) non-members and members of another department see nothing.
+    const stranger = await person();
+    for (const who of [outsider, stranger]) {
+      await expect(list(who)).rejects.toThrow();
+      await expect(tree(who)).rejects.toThrow();
+      await expect(
+        knowledge.detail(who.actor, co.id, co.id, doc.id),
+      ).rejects.toThrow();
+    }
+    // (d) archived document, then archived folder, are hidden from members.
+    const d1 = await knowledge.detail(owner.actor, co.id, co.id, doc.id);
+    await knowledge.documentPatch(
+      owner.actor,
+      co.id,
+      co.id,
+      doc.id,
+      d1.revision,
+      { archived: true },
+    );
+    expect(await list(member)).not.toContain(doc.id);
+    expect(await tree(member)).not.toContain(folder.id);
+    await expect(
+      knowledge.detail(member.actor, co.id, co.id, doc.id),
+    ).rejects.toMatchObject({ status: 404 });
+    const d2 = await knowledge.detail(owner.actor, co.id, co.id, doc.id);
+    await knowledge.documentPatch(
+      owner.actor,
+      co.id,
+      co.id,
+      doc.id,
+      d2.revision,
+      { archived: false },
+    );
+    expect(await list(member)).toContain(doc.id);
+    const f1 = (
+      await knowledge.folders(owner.actor, co.id, co.id, q)
+    ).items.find((f) => f.id === folder.id)!;
+    await knowledge.folderPatch(
+      owner.actor,
+      co.id,
+      co.id,
+      folder.id,
+      f1.revision,
+      { archived: true },
+    );
+    expect(await list(member)).not.toContain(doc.id);
+    expect(await tree(member)).not.toContain(folder.id);
+    await expect(
+      knowledge.detail(member.actor, co.id, co.id, doc.id),
+    ).rejects.toMatchObject({ status: 404 });
+    // A Company member cannot reach the document through another context.
+    await expect(
+      knowledge.detail(member.actor, co.id, dept.id, doc.id),
+    ).rejects.toThrow();
+    const other = await knowledge
+      .documents(member.actor, co.id, dept.id, q)
+      .then(
+        (r) => r.items.map((d) => d.id),
+        () => [],
+      );
+    expect(other).not.toContain(doc.id);
+  });
+
   it('OD-8/C9: employee files stay sealed except to the subject and owner-granted, time-boxed HR access', async () => {
     const files = app.get(CompanyEmployeeFilesService),
       pages = app.get(CompanyKnowledgePagesService);
