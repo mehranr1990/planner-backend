@@ -600,6 +600,49 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
       'LEDGER_CURRENCY_MISMATCH',
     );
   });
+  it('BE-18: a Group-linked Activity keeps its own ledger, inherits the Group currency at creation and never locks the Group', async () => {
+    const g = await group(bob),
+      gv = await groups.read(alice.actor, g.id);
+    await groups.patch(
+      alice.actor,
+      g.id,
+      { ledgerCurrency: 'EUR' },
+      gv.revision,
+    );
+    const input = (ledgerCurrency?: string | null) => ({
+      id: randomUUID(),
+      groupId: g.id,
+      template: 'TRAVEL' as const,
+      title: 'Linked',
+      description: null,
+      timezone: 'UTC',
+      startsAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+      endsAt: new Date(Date.now() + 33 * 86400000).toISOString(),
+      ...(ledgerCurrency === undefined ? {} : { ledgerCurrency }),
+    });
+    const inherited = await activities.create(alice.actor, input(), key());
+    expect(inherited).toMatchObject({
+      ledgerCurrency: 'EUR',
+      ledgerLocked: false,
+    });
+    expect(await groups.read(alice.actor, g.id)).toMatchObject({
+      ledgerCurrency: 'EUR',
+      ledgerLocked: false,
+    });
+    const own = await activities.create(alice.actor, input('USD'), key());
+    expect(own).toMatchObject({ ledgerCurrency: 'USD', ledgerLocked: false });
+    const unset = await activities.create(alice.actor, input(null), key());
+    expect(unset.ledgerCurrency).toBeNull();
+    // Activity expenses post to the Activity's ledger only; the Group stays unlocked.
+    await attend(inherited.id, bob);
+    await reason(
+      propose(bob, { kind: 'ACTIVITY', id: inherited.id }, '500', [bob]),
+      'LEDGER_CURRENCY_MISMATCH',
+    );
+    expect(await groups.read(alice.actor, g.id)).toMatchObject({
+      ledgerLocked: false,
+    });
+  });
   it('BE-02: former ledgers, sent invitations and own join requests are durable, authorized reads', async () => {
     const g = await group(bob, carol),
       ref: Ref = { kind: 'GROUP', id: g.id };
@@ -619,11 +662,22 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
         netMinor: '-450',
         owedMinor: '450',
         receivableMinor: '0',
+        eligibleCounterparties: [
+          {
+            payeeActorId: (
+              await db.sharedActor.findFirstOrThrow({
+                where: { spaceId: g.id, userId: alice.actor.userId },
+              })
+            ).id,
+            payeeUserId: null,
+            displayName: 'Alice',
+          },
+        ],
       },
     ]);
-    // Amounts only; nobody else sees it, and a later read is identical (nothing is session state).
+    // Amounts and the eligible counterparty only; nobody else sees it, and a later read is identical.
     expect(JSON.stringify(former)).not.toMatch(
-      /Shared dinner|private note|Private Social Group|Alice/,
+      /Shared dinner|private note|Private Social Group|Carol/,
     );
     expect((await expenses.formerLedgers(carol.actor, page)).items).toEqual([]);
     expect((await expenses.formerLedgers(dave.actor, page)).items).toEqual([]);
@@ -856,6 +910,100 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
       expect(rows).not.toContain(grouped.id);
       if (who !== carol) expect(rows).toContain(independent.id);
     }
+  });
+
+  it('P07: a former Group member can record a first settlement to an eligible counterparty only', async () => {
+    const eve = await person('Eve');
+    const g = await group(bob, carol),
+      ref: Ref = { kind: 'GROUP', id: g.id };
+    await approved(ref, '900', [bob, carol]);
+    const check = await exit.check(bob.actor, g.id);
+    await exit.leave(bob.actor, g.id, check.membershipRevision, {
+      outstandingBalanceConfirmation: check.departureConfirmation!,
+    });
+    const [row] = (await expenses.formerLedgers(bob.actor, page)).items;
+    // Only the opposite-side party is offered: no Carol (also owes), no content, no other balances.
+    expect(row!.eligibleCounterparties).toEqual([
+      expect.objectContaining({ payeeUserId: null, displayName: 'Alice' }),
+    ]);
+    expect(JSON.stringify(row)).not.toMatch(/Carol|Shared dinner|private note/);
+    const payeeActorId = row!.eligibleCounterparties[0]!.payeeActorId!;
+    const body = {
+      id: randomUUID(),
+      payeeActorId,
+      currency: 'USD',
+      amountMinor: '450',
+      note: null,
+    };
+    const paid = await expenses.settle(bob.actor, ref, body, key());
+    expect(paid.payeeUserId).toBe(alice.actor.userId);
+    // Unrelated people: an outsider caller is refused; an outsider payee is ineligible.
+    await status(
+      expenses.settle(eve.actor, ref, { ...body, id: randomUUID() }, key()),
+      404,
+    );
+    await status(
+      expenses.settle(
+        bob.actor,
+        ref,
+        {
+          id: randomUUID(),
+          payeeUserId: eve.actor.userId,
+          currency: 'USD',
+          amountMinor: '1',
+          note: null,
+        },
+        key(),
+      ),
+      422,
+    );
+    expect((await expenses.formerLedgers(eve.actor, page)).items).toEqual([]);
+    // No content or membership is restored.
+    await status(expenses.list(bob.actor, ref, page), 404);
+    await status(expenses.balances(bob.actor, ref, true), 403);
+    await denied(groups.read(bob.actor, g.id));
+    await denied(groups.members(bob.actor, g.id, page));
+  });
+
+  it('P07: a former Activity participant can record a first settlement to an eligible counterparty only', async () => {
+    const eve = await person('Eve');
+    const trip = await activity(null, 'Solo trip'),
+      ref: Ref = { kind: 'ACTIVITY', id: trip.id };
+    await attend(trip.id, bob);
+    await approved(ref, '600', [bob]);
+    await activities.leave(bob.actor, trip.id, key());
+    const [row] = (await expenses.formerLedgers(bob.actor, page)).items;
+    expect(row).toMatchObject({ ledgerKind: 'ACTIVITY', ledgerId: trip.id });
+    expect(row!.eligibleCounterparties).toEqual([
+      {
+        payeeActorId: null,
+        payeeUserId: alice.actor.userId,
+        displayName: 'Alice',
+      },
+    ]);
+    const body = {
+      id: randomUUID(),
+      payeeUserId: alice.actor.userId,
+      currency: 'USD',
+      amountMinor: '600',
+      note: null,
+    };
+    const paid = await expenses.settle(bob.actor, ref, body, key());
+    expect(paid.payeeUserId).toBe(alice.actor.userId);
+    await status(
+      expenses.settle(
+        bob.actor,
+        ref,
+        { ...body, id: randomUUID(), payeeUserId: eve.actor.userId },
+        key(),
+      ),
+      422,
+    );
+    await status(
+      expenses.settle(eve.actor, ref, { ...body, id: randomUUID() }, key()),
+      404,
+    );
+    await status(expenses.list(bob.actor, ref, page), 404);
   });
 
   it('after Group deletion and past the deadline, parties keep only their own ledger', async () => {

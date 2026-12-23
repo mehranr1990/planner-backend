@@ -32,9 +32,21 @@ export const SocialObligationSchema = z.strictObject({
   receivableMinor: Minor,
 });
 /** BE-02: a former participant's own open balance in a ledger they can no longer enter; amounts only. */
+/**
+ * A person the caller may validly settle with in that ledger and currency under the
+ * existing settlement rules. Send exactly one id field as the payee in the settlement
+ * create body: payeeActorId for Group ledgers, payeeUserId for Activity ledgers.
+ */
+export const SocialFormerCounterpartySchema = z.strictObject({
+  payeeActorId: id.nullable(),
+  payeeUserId: id.nullable(),
+  displayName: z.string().max(200).nullable(),
+});
 export const SocialFormerLedgerSchema = SocialObligationSchema.extend({
   /** The owning Group for an Activity ledger when it has one; never a name or content. */
   groupId: id.nullable(),
+  /** Minimum counterparties for the caller's own balance (opposite sign, same currency); at most 100. */
+  eligibleCounterparties: z.array(SocialFormerCounterpartySchema).max(100),
 });
 export const SocialFormerLedgerPageSchema = z.strictObject({
   items: z.array(SocialFormerLedgerSchema).max(100),

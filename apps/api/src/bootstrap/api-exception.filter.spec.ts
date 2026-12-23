@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
   HttpException,
 } from '@nestjs/common';
 import { expect, it, vi } from 'vitest';
@@ -321,3 +322,37 @@ it.each(['files', 'lifecycle'])(
     expect(headers.get('Retry-After')).toBe('12');
   },
 );
+
+it('exposes the reviewed ledger currency reasons only on their own status and without the ledger currency', () => {
+  const mismatch = reply(
+    new UnprocessableEntityException({
+      code: 'LEDGER_CURRENCY_MISMATCH',
+      ledgerCurrency: 'private-usd',
+    }),
+  );
+  expect(mismatch.body).toEqual({
+    error: {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid request',
+      requestId: mismatch.id,
+      details: [{ path: '', code: 'LEDGER_CURRENCY_MISMATCH' }],
+    },
+  });
+  const locked = reply(
+    new ConflictException({
+      code: 'LEDGER_CURRENCY_LOCKED',
+      ledgerCurrency: 'private-usd',
+    }),
+  );
+  expect(locked.body.error.details).toEqual([
+    { path: '', code: 'LEDGER_CURRENCY_LOCKED' },
+  ]);
+  expect(JSON.stringify([mismatch.body, locked.body])).not.toMatch(/private/);
+  for (const exception of [
+    new ConflictException({ code: 'LEDGER_CURRENCY_MISMATCH' }),
+    new ForbiddenException({ code: 'LEDGER_CURRENCY_MISMATCH' }),
+    new UnprocessableEntityException({ code: 'LEDGER_CURRENCY_LOCKED' }),
+    new ForbiddenException({ code: 'LEDGER_CURRENCY_LOCKED' }),
+  ])
+    expect(reply(exception).body.error.details).toBeUndefined();
+});

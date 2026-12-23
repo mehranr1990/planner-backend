@@ -79,6 +79,8 @@ const projectConflictReasons = new Set([
   'EXPLICIT_DEFAULT_OVERRIDE_REQUIRED',
   'FUTURE_OBSERVATION_FORBIDDEN',
   'PORTFOLIO_SOURCE_CHANGED',
+  // P07: Social ledger currency lock; fixed code only (the ledger currency is not forwarded).
+  'LEDGER_CURRENCY_LOCKED',
 ]);
 // Feature-level Shared gates; they reveal no resource, member or policy content.
 const forbiddenReasons = new Set([
@@ -97,6 +99,7 @@ const forbiddenReasons = new Set([
 const publicReasons: Partial<Record<number, Set<string>>> = {
   403: forbiddenReasons,
   409: projectConflictReasons,
+  422: new Set(['LEDGER_CURRENCY_MISMATCH']),
 };
 
 @Catch()

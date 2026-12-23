@@ -332,8 +332,33 @@ export class SocialExpensesService {
         const where: Where = k.groupId
           ? { groupId: k.groupId }
           : { activityId: k.activityId! };
-        for (const r of await this.open(tx, where))
-          if (r.userId === me)
+        const open = await this.open(tx, where);
+        const actors =
+          ledger.kind === 'GROUP'
+            ? await this.actorIndex(tx, ledger.id)
+            : new Map<string, string>();
+        for (const r of open)
+          if (r.userId === me) {
+            // Same rule the settlement path applies: a counterparty is a party with an open
+            // balance in this ledger; only the opposite side of my own balance is listed.
+            const others = open
+              .filter(
+                (o) =>
+                  o.userId !== me &&
+                  o.currency === r.currency &&
+                  (r.netMinor < 0n ? o.netMinor > 0n : o.netMinor < 0n),
+              )
+              .map((o) => ({ o, actorId: actors.get(o.userId) ?? null }))
+              .filter((x) => ledger.kind === 'ACTIVITY' || x.actorId)
+              .sort((a, b) => (a.o.userId < b.o.userId ? -1 : 1))
+              .slice(0, 100);
+            const eligibleCounterparties = [];
+            for (const x of others)
+              eligibleCounterparties.push({
+                payeeActorId: ledger.kind === 'GROUP' ? x.actorId : null,
+                payeeUserId: ledger.kind === 'GROUP' ? null : x.o.userId,
+                displayName: await this.rt.displayName(tx, x.o.userId),
+              });
             items.push({
               ledgerKind: ledger.kind,
               ledgerId: ledger.id,
@@ -342,7 +367,9 @@ export class SocialExpensesService {
               netMinor: r.netMinor.toString(),
               owedMinor: r.owedMinor.toString(),
               receivableMinor: r.receivableMinor.toString(),
+              eligibleCounterparties,
             });
+          }
       }
       const keyed = items
         .map((item) => ({ id: `${item.ledgerId}_${item.currency}`, item }))

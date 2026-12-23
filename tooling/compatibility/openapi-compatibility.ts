@@ -296,6 +296,7 @@ export function assertApiCompatible(
           approvedSocialLedgerActorHash,
           approvedP02Hash,
           approvedP03Hash,
+          approvedP07Hash,
         ].reduce((value, approve) => approve(contract, value), hash) &&
       !(
         extension?.previous === hash &&
@@ -458,5 +459,18 @@ const p03Extensions = JSON.parse(
 ) as Record<string, { previous: string[]; approved: string }>;
 export function approvedP03Hash(contract: string, previous: string) {
   const change = p03Extensions[contract];
+  return change?.previous.includes(previous) ? change.approved : previous;
+}
+
+// P07 Social completion (owner-approved 2026-12-23): `targetUserId` on the DM/Social block record and
+// `eligibleCounterparties` on former ledgers. Exact additive transitions only.
+const p07Extensions = JSON.parse(
+  fs.readFileSync(
+    new URL('./p07-social-api-extensions.json', import.meta.url),
+    'utf8',
+  ),
+) as Record<string, { previous: string[]; approved: string }>;
+export function approvedP07Hash(contract: string, previous: string) {
+  const change = p07Extensions[contract];
   return change?.previous.includes(previous) ? change.approved : previous;
 }

@@ -123,9 +123,15 @@ export class DmContacts {
       target: users.find((u) => u !== actor.userId)!,
     };
   }
-  private view(row: Awaited<ReturnType<Tx['dmContactBlock']['findFirst']>>) {
+  private view(
+    row: Awaited<ReturnType<Tx['dmContactBlock']['findFirst']>>,
+    target?: string,
+  ) {
     return {
       id: row?.id ?? null,
+      // The owner's own block target (a user id they already know); with no
+      // row yet, the contact the owner asked about.
+      targetUserId: row?.targetUserId ?? target ?? null,
       conversationId: row?.sourceConversationId ?? null,
       active: row?.active ?? false,
       revision: row?.revision ?? 1,
@@ -166,6 +172,7 @@ export class DmContacts {
           await tx.dmContactBlock.findFirst({
             where: { ownerUserId: actor.userId, targetUserId: target },
           }),
+          target,
         );
       },
     );
@@ -251,7 +258,7 @@ export class DmContacts {
           if (receipt) {
             if (receipt.fingerprint !== fingerprint)
               throw new ConflictException({ code: 'IDEMPOTENCY_CONFLICT' });
-            return this.view(old);
+            return this.view(old, target);
           }
           messageVersion(expected, old?.revision ?? 1);
           if (

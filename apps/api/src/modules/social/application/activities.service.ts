@@ -485,6 +485,18 @@ export class SocialActivitiesService {
         async () => {
           if (await tx.socialActivity.findUnique({ where: { id: body.id } }))
             throw new ConflictException({ code: 'ACTIVITY_EXISTS' });
+          // An Activity keeps its own ledger (ADR 0060/BE-18). One created in a
+          // Group inherits the Group's chosen currency unless it states its own
+          // (explicit null leaves it unset); it never locks the Group ledger.
+          const inherited =
+            body.groupId && body.ledgerCurrency === undefined
+              ? ((
+                  await tx.socialGroup.findUnique({
+                    where: { id: body.groupId },
+                    select: { ledgerCurrency: true },
+                  })
+                )?.ledgerCurrency ?? null)
+              : null;
           const act = await tx.socialActivity.create({
             data: {
               id: body.id,
@@ -497,7 +509,10 @@ export class SocialActivitiesService {
               startsAt: new Date(body.startsAt),
               endsAt: new Date(body.endsAt),
               capacity: body.capacity ?? null,
-              ledgerCurrency: body.ledgerCurrency ?? null,
+              ledgerCurrency:
+                body.ledgerCurrency !== undefined
+                  ? body.ledgerCurrency
+                  : inherited,
               createdByUserId: actor.userId,
               creationKeyHash: keyHash,
               creationFingerprint: socialHash(body),

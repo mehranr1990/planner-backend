@@ -814,6 +814,54 @@ describe('P6-01 private social graph and approved Group admission', () => {
       social.decide(bob.actor, p.id, 'accept', randomUUID(), 2),
     ).rejects.toMatchObject({ status: 409 });
   });
+  it('SEC-4: block rows carry targetUserId, active and revision so re-block cycles use the listed revision', async () => {
+    await discoverable();
+    await social.request(
+      alice.actor,
+      { id: randomUUID(), recipientUserId: bob.actor.userId },
+      randomUUID(),
+    );
+    let row = await social.block(bob.actor, alice.actor.userId, randomUUID(), 1);
+    expect(row).toMatchObject({
+      targetUserId: alice.actor.userId,
+      active: true,
+      revision: 2,
+    });
+    for (let i = 0; i < 3; i++) {
+      const listed = (await contacts.list(bob.actor, { limit: 100 })).items;
+      const mine = listed.find((r) => r.targetUserId === alice.actor.userId)!;
+      expect(mine).toMatchObject({ id: row.id, active: true });
+      row = await contacts.set(
+        bob.actor,
+        mine.id!,
+        false,
+        randomUUID(),
+        mine.revision,
+        true,
+      );
+      expect(row).toMatchObject({
+        targetUserId: alice.actor.userId,
+        active: false,
+      });
+      const after = (await contacts.list(bob.actor, { limit: 100 })).items.find(
+        (r) => r.targetUserId === alice.actor.userId,
+      )!;
+      expect(after).toMatchObject({ active: false, revision: row.revision });
+      // A stale revision is refused; the listed one re-blocks.
+      await expect(
+        social.block(bob.actor, alice.actor.userId, randomUUID(), 1),
+      ).rejects.toMatchObject({ status: 409 });
+      row = await social.block(
+        bob.actor,
+        alice.actor.userId,
+        randomUUID(),
+        after.revision,
+      );
+      expect(row).toMatchObject({ active: true, id: after.id });
+    }
+    // Nothing is exposed to the blocked person.
+    expect((await contacts.list(alice.actor, { limit: 100 })).items).toEqual([]);
+  });
   it('requires current sessions and verified accounts for reads and writes', async () => {
     const unverified = await person(false);
     await expect(social.privacy(unverified.actor)).rejects.toMatchObject({
