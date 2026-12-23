@@ -821,7 +821,12 @@ describe('P6-01 private social graph and approved Group admission', () => {
       { id: randomUUID(), recipientUserId: bob.actor.userId },
       randomUUID(),
     );
-    let row = await social.block(bob.actor, alice.actor.userId, randomUUID(), 1);
+    let row = await social.block(
+      bob.actor,
+      alice.actor.userId,
+      randomUUID(),
+      1,
+    );
     expect(row).toMatchObject({
       targetUserId: alice.actor.userId,
       active: true,
@@ -860,7 +865,9 @@ describe('P6-01 private social graph and approved Group admission', () => {
       expect(row).toMatchObject({ active: true, id: after.id });
     }
     // Nothing is exposed to the blocked person.
-    expect((await contacts.list(alice.actor, { limit: 100 })).items).toEqual([]);
+    expect((await contacts.list(alice.actor, { limit: 100 })).items).toEqual(
+      [],
+    );
   });
   it('requires current sessions and verified accounts for reads and writes', async () => {
     const unverified = await person(false);
