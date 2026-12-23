@@ -138,6 +138,9 @@ export const MeetingAccessMeSchema = MeetingMemberSchema.omit({
 }).extend({
   meetingId: id,
   memberId: id,
+  busyVisibility: z
+    .strictObject({ visibility: z.enum(['NONE', 'SOURCE']), revision })
+    .optional(),
   capabilities: z.array(
     z.enum([
       'meeting.read',

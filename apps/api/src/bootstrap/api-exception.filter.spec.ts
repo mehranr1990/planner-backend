@@ -348,6 +348,17 @@ it('exposes the reviewed ledger currency reasons only on their own status and wi
     { path: '', code: 'LEDGER_CURRENCY_LOCKED' },
   ]);
   expect(JSON.stringify([mismatch.body, locked.body])).not.toMatch(/private/);
+  const pending = reply(
+    new ConflictException({ code: 'INVITATION_ALREADY_PENDING' }),
+  );
+  expect(pending.body.error).toMatchObject({
+    code: 'CONFLICT',
+    details: [{ path: '', code: 'INVITATION_ALREADY_PENDING' }],
+  });
+  expect(
+    reply(new ForbiddenException({ code: 'INVITATION_ALREADY_PENDING' })).body
+      .error.details,
+  ).toBeUndefined();
   for (const exception of [
     new ConflictException({ code: 'LEDGER_CURRENCY_MISMATCH' }),
     new ForbiddenException({ code: 'LEDGER_CURRENCY_MISMATCH' }),

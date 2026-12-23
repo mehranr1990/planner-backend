@@ -824,6 +824,7 @@ export class MessagingService {
     s: Operation,
     input: { id: string; userId: string },
     key: string,
+    supersede = false,
   ) {
     const admin = await this.administer(s);
     const proof = s.proof!;
@@ -898,6 +899,24 @@ export class MessagingService {
       })) >= 200
     )
       throw new PayloadTooLargeException();
+    // One ACTIVE pending invitation per recipient and conversation: serialize
+    // concurrent issuers, refuse a second live invitation (a retry with the
+    // same key was replayed above) and only retire expired leftovers.
+    await s.tx
+      .$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'conversation-invite:' + s.conv.id + ':' + recipient.id}, 0))::text`;
+    if (
+      !supersede &&
+      (await s.tx.conversationInvitation.findFirst({
+        where: {
+          conversationId: s.conv.id,
+          recipientActorId: recipient.id,
+          state: 'PENDING',
+          expiresAt: { gt: s.now },
+        },
+        select: { id: true },
+      }))
+    )
+      throw new ConflictException({ code: 'INVITATION_ALREADY_PENDING' });
     await s.tx.conversationInvitation.updateMany({
       where: {
         conversationId: s.conv.id,
@@ -1550,6 +1569,20 @@ export class MessagingService {
           })
         )
           throw new ConflictException();
+        await s.tx
+          .$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'conversation-email-invite:' + id + ':' + email}, 0))::text`;
+        if (
+          await s.tx.conversationEmailInvitation.findFirst({
+            where: {
+              conversationId: id,
+              email,
+              state: 'PENDING',
+              expiresAt: { gt: s.now },
+            },
+            select: { id: true },
+          })
+        )
+          throw new ConflictException({ code: 'INVITATION_ALREADY_PENDING' });
         if (
           (await s.tx.conversationEmailInvitation.count({
             where: {
@@ -1712,6 +1745,7 @@ export class MessagingService {
               issuerOperation,
               { id: offer.id, userId: actor.userId },
               'email-invite:' + offer.id,
+              true,
             );
         if (
           invite.state !== 'PENDING' ||

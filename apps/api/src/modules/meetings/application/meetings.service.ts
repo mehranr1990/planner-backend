@@ -623,6 +623,7 @@ export class MeetingsService {
     s: Op,
     input: z.infer<typeof c.MeetingInviteInputSchema>,
     key: string,
+    supersede = false,
   ) {
     const me = await this.op.organizer(s);
     await this.active(s);
@@ -666,6 +667,24 @@ export class MeetingsService {
       if (old.fingerprint !== fingerprint) throw new ConflictException();
       return old;
     }
+    // One ACTIVE pending invitation per recipient and meeting: serialize
+    // concurrent issuers, refuse a second live invitation (a retry with the
+    // same key was replayed above) and only retire expired leftovers.
+    await s.tx
+      .$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'meeting-invite:' + s.meeting.id + ':' + recipient.id}, 0))::text`;
+    if (
+      !supersede &&
+      (await s.tx.meetingInvitation.findFirst({
+        where: {
+          meetingId: s.meeting.id,
+          recipientActorId: recipient.id,
+          state: 'PENDING',
+          expiresAt: { gt: s.now },
+        },
+        select: { id: true },
+      }))
+    )
+      throw new ConflictException({ code: 'INVITATION_ALREADY_PENDING' });
     await s.tx.meetingInvitation.updateMany({
       where: {
         meetingId: s.meeting.id,
@@ -939,6 +958,20 @@ export class MeetingsService {
         meetingRevision(revision, s.meeting.revision);
         if (await s.tx.meetingInvitation.findUnique({ where: { id: body.id } }))
           throw new ConflictException();
+        await s.tx
+          .$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'meeting-email-invite:' + id + ':' + email}, 0))::text`;
+        if (
+          await s.tx.meetingEmailInvitation.findFirst({
+            where: {
+              meetingId: id,
+              email,
+              state: 'PENDING',
+              expiresAt: { gt: s.now },
+            },
+            select: { id: true },
+          })
+        )
+          throw new ConflictException({ code: 'INVITATION_ALREADY_PENDING' });
         if (
           (await s.tx.meetingEmailInvitation.count({
             where: {
@@ -1082,6 +1115,7 @@ export class MeetingsService {
               issuerOperation,
               { id: offer.id, userId: actor.userId },
               'email-invite:' + offer.id,
+              true,
             );
         if (
           invite.state !== 'PENDING' ||
@@ -1626,10 +1660,27 @@ export class MeetingsService {
       >['capabilities'] = ['meeting.read', 'membership.leave'];
       if (s.meeting.state === 'ACTIVE' && s.proof?.role !== 'VIEWER')
         capabilities.push('agenda.propose', 'minutes.draft');
-      if (s.meeting.state === 'ACTIVE' && (await this.op.canOrganize(s)))
+      let busyVisibility:
+        { visibility: 'NONE' | 'SOURCE'; revision: number } | undefined;
+      if (s.meeting.state === 'ACTIVE' && (await this.op.canOrganize(s))) {
         capabilities.push('meeting.manage');
+        // OD-12: organizers of source-linked meetings read the current
+        // busy-visibility setting and the revision to send as If-Match.
+        if (s.kind !== 'INDEPENDENT') {
+          const setting = await s.tx.meetingBusySetting.findUnique({
+            where: { meetingId: id },
+          });
+          busyVisibility = {
+            visibility: setting
+              ? (setting.visibility as 'NONE' | 'SOURCE')
+              : 'NONE',
+            revision: setting?.revision ?? 1,
+          };
+        }
+      }
       return c.MeetingAccessMeSchema.parse({
         ...view,
+        ...(busyVisibility ? { busyVisibility } : {}),
         meetingId: id,
         memberId,
         capabilities,

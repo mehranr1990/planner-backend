@@ -1108,6 +1108,207 @@ describe('P5-05 meetings decisions and announcements', () => {
       await db.meetingTaskLink.count({ where: { actionId: action } }),
     ).toBe(1);
   });
+  it.each(['PROJECT', 'TEAM'] as const)(
+    'keeps a %s action task discoverable through the source it was converted into',
+    async (kind) => {
+      const source = await work(kind);
+      await join(source.id, alice, 'MEMBER', kind);
+      const m = await meeting([alice], { id: source.id, kind }),
+        v = await approved(m.id),
+        action = v.actions[0]!.id;
+      await documents.release(owner.actor, m.id, action, true, 1, randomUUID());
+      const key = randomUUID(),
+        link = await documents.convert(owner.actor, m.id, action, {}, key),
+        taskId = link.task!.id;
+      expect(
+        (await documents.convert(owner.actor, m.id, action, {}, key)).id,
+      ).toBe(link.id);
+      const row = await db.task.findUniqueOrThrow({ where: { id: taskId } });
+      expect(row.scopeId).toBe(source.id);
+      if (kind === 'PROJECT') {
+        const place = await projects.readAssociation(
+          alice.actor,
+          source.id,
+          'TASK',
+          taskId,
+        );
+        expect(place).toMatchObject({ id: taskId, sectionId: null });
+        expect(await db.projectTask.count({ where: { taskId } })).toBe(1);
+        // A task converted before the association existed is repaired on replay.
+        await db.projectTask.delete({ where: { taskId } });
+        await documents.convert(owner.actor, m.id, action, {}, randomUUID());
+        expect(await db.projectTask.count({ where: { taskId } })).toBe(1);
+      } else {
+        expect(await db.projectTask.count({ where: { taskId } })).toBe(0);
+      }
+    },
+  );
+  it('reads the busy-visibility setting and revision for organizers only and updates it with the served revision', async () => {
+    const source = await work();
+    await join(source.id);
+    const m = await meeting([alice], { id: source.id, kind: 'PROJECT' });
+    await admit(m.id);
+    expect((await meetings.accessMe(alice.actor, m.id)).busyVisibility).toBe(
+      undefined,
+    );
+    const first = (await meetings.accessMe(owner.actor, m.id)).busyVisibility;
+    expect(first).toEqual({ visibility: 'NONE', revision: 1 });
+    const set = await meetings.setBusyVisibility(
+      owner.actor,
+      m.id,
+      first!.revision,
+      { visibility: 'SOURCE' },
+    );
+    expect(set).toMatchObject({ visibility: 'SOURCE', revision: 2 });
+    expect((await meetings.accessMe(owner.actor, m.id)).busyVisibility).toEqual(
+      { visibility: 'SOURCE', revision: 2 },
+    );
+    await expect(
+      meetings.setBusyVisibility(owner.actor, m.id, 1, { visibility: 'NONE' }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(
+      await meetings.setBusyVisibility(owner.actor, m.id, 2, {
+        visibility: 'NONE',
+      }),
+    ).toMatchObject({ visibility: 'NONE', revision: 3 });
+    const solo = await meeting([]);
+    expect(
+      (await meetings.accessMe(owner.actor, solo.id)).busyVisibility,
+    ).toBeUndefined();
+  });
+  it('lets a meeting be re-invited after expiry and keeps one live e-mail offer per address', async () => {
+    const m = await meeting([alice]);
+    const rev = async () => (await meetings.get(owner.actor, m.id)).revision;
+    const past = new Date(Date.now() - 1000),
+      live = () =>
+        db.meetingInvitation.count({
+          where: {
+            meetingId: m.id,
+            state: 'PENDING',
+            expiresAt: { gt: new Date() },
+            recipient: { userId: alice.actor.userId },
+          },
+        });
+    await db.meetingInvitation.updateMany({
+      where: { meetingId: m.id },
+      data: {
+        createdAt: new Date(past.getTime() - 168 * 3600000),
+        expiresAt: past,
+      },
+    });
+    expect(await live()).toBe(0);
+    const again = await meetings.invite(
+      owner.actor,
+      m.id,
+      await rev(),
+      { id: randomUUID(), userId: alice.actor.userId },
+      randomUUID(),
+    );
+    expect(again.state).toBe('PENDING');
+    expect(await live()).toBe(1);
+    const offer = async (email: string) =>
+      meetings.inviteEmail(
+        owner.actor,
+        m.id,
+        await rev(),
+        { id: randomUUID(), email },
+        randomUUID(),
+      );
+    const first = await offer(bob.email);
+    await expect(offer(bob.email.toUpperCase())).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'INVITATION_ALREADY_PENDING' },
+    });
+    await meetings.emailInvitation(owner.actor, m.id, first.id, first.revision);
+    const second = await offer(bob.email);
+    expect(second.state).toBe('PENDING');
+    await db.meetingEmailInvitation.update({
+      where: { id: second.id },
+      data: {
+        createdAt: new Date(past.getTime() - 168 * 3600000),
+        expiresAt: past,
+      },
+    });
+    expect((await offer(bob.email)).state).toBe('PENDING');
+  });
+  it('refuses a second live meeting invitation, replays by key, serializes concurrent submissions and re-invites after revoke', async () => {
+    const m = await meeting([alice]);
+    const rev = async () => (await meetings.get(owner.actor, m.id)).revision;
+    await expect(
+      meetings.invite(
+        owner.actor,
+        m.id,
+        await rev(),
+        { id: randomUUID(), userId: alice.actor.userId },
+        randomUUID(),
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'INVITATION_ALREADY_PENDING' },
+    });
+    const live = (who: Person) =>
+      db.meetingInvitation.count({
+        where: {
+          meetingId: m.id,
+          state: 'PENDING',
+          recipient: { userId: who.actor.userId },
+        },
+      });
+    expect(await live(alice)).toBe(1);
+    const key = randomUUID(),
+      id = randomUUID();
+    const r1 = await rev();
+    const first = await meetings.invite(
+      owner.actor,
+      m.id,
+      r1,
+      { id, userId: bob.actor.userId },
+      key,
+    );
+    expect(
+      (
+        await meetings.invite(
+          owner.actor,
+          m.id,
+          r1,
+          { id, userId: bob.actor.userId },
+          key,
+        )
+      ).id,
+    ).toBe(first.id);
+    expect(await live(bob)).toBe(1);
+    await meetings.revokeInvitation(
+      owner.actor,
+      m.id,
+      first.id,
+      first.revision,
+      randomUUID(),
+    );
+    expect(await live(bob)).toBe(0);
+    const r0 = await rev();
+    const settled = await Promise.allSettled(
+      [0, 1, 2].map(() =>
+        meetings.invite(
+          owner.actor,
+          m.id,
+          r0,
+          { id: randomUUID(), userId: outsider.actor.userId },
+          randomUUID(),
+        ),
+      ),
+    );
+    expect(settled.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(await live(outsider)).toBe(1);
+    const again = await meetings.invite(
+      owner.actor,
+      m.id,
+      await rev(),
+      { id: randomUUID(), userId: bob.actor.userId },
+      randomUUID(),
+    );
+    expect(again.state).toBe('PENDING');
+    expect(await live(bob)).toBe(1);
+  });
   it('snapshots announcement member generations, keeps acknowledgement private and excludes later members', async () => {
     const source = await work();
     await join(source.id);

@@ -5302,4 +5302,206 @@ describe('P5-01 durable messaging, explicit participation and polling', () => {
     });
     expect(next.items[0]?.message.id).not.toBe(paged.items[0]?.message.id);
   });
+  it('pages search hits of one and several conversations without missing or duplicating results', async () => {
+    const ext = app.get(MessagingExtensionsService),
+      token = 'quokka' + randomUUID().slice(0, 8);
+    const solo = await create('PRIVATE_GROUP', [alice]);
+    await accept(solo.id);
+    const sent: string[] = [];
+    for (let i = 0; i < 7; i++)
+      sent.push((await send(solo.id, owner, 'solo ' + token + ' ' + i)).id);
+    const collect = async (actor: Person, extra: object, limit: number) => {
+      const ids: string[] = [];
+      let cursor: string | undefined,
+        pages = 0;
+      do {
+        const r = await ext.search(actor.actor, {
+          q: token,
+          limit,
+          ...extra,
+          ...(cursor ? { cursor } : {}),
+        });
+        ids.push(...r.items.map((h) => h.message.id));
+        cursor = r.nextCursor ?? undefined;
+        pages += 1;
+      } while (cursor && pages < 20);
+      return { ids, pages };
+    };
+    const one = await collect(alice, { conversationId: solo.id }, 3);
+    expect(one.pages).toBe(3);
+    expect(new Set(one.ids).size).toBe(7);
+    expect([...one.ids].sort()).toEqual([...sent].sort());
+    const exact = await ext.search(alice.actor, {
+      q: token,
+      limit: 7,
+      conversationId: solo.id,
+    });
+    expect(exact.items).toHaveLength(7);
+    expect(exact.nextCursor).toBeNull();
+    const other = await create('PRIVATE_GROUP', [alice]);
+    await accept(other.id);
+    for (let i = 0; i < 5; i++)
+      sent.push((await send(other.id, owner, 'other ' + token + ' ' + i)).id);
+    const both = await collect(alice, {}, 4);
+    expect(both.pages).toBe(3);
+    expect(new Set(both.ids).size).toBe(12);
+    expect([...both.ids].sort()).toEqual([...sent].sort());
+    expect((await collect(outsider, {}, 3)).ids).toEqual([]);
+    await expect(
+      ext.search(alice.actor, { q: token, limit: 3, cursor: 'bm90LWE' }),
+    ).rejects.toThrow();
+  });
+  it('re-invites a conversation member after expiry and keeps one live e-mail offer per address', async () => {
+    const conv = await create('PRIVATE_GROUP', [alice]);
+    const rev = async () => (await messages.get(owner.actor, conv.id)).revision;
+    const past = new Date(Date.now() - 1000),
+      expired = {
+        createdAt: new Date(past.getTime() - 168 * 3600000),
+        expiresAt: past,
+      },
+      live = () =>
+        db.conversationInvitation.count({
+          where: {
+            conversationId: conv.id,
+            state: 'PENDING',
+            expiresAt: { gt: new Date() },
+            Recipient: { userId: alice.actor.userId },
+          },
+        });
+    await db.conversationInvitation.updateMany({
+      where: { conversationId: conv.id },
+      data: expired,
+    });
+    expect(await live()).toBe(0);
+    const again = await messages.invite(
+      owner.actor,
+      conv.id,
+      await rev(),
+      { id: randomUUID(), userId: alice.actor.userId },
+      randomUUID(),
+    );
+    expect(again.state).toBe('PENDING');
+    expect(await live()).toBe(1);
+    const offer = async (email: string) =>
+      messages.inviteEmail(
+        owner.actor,
+        conv.id,
+        await rev(),
+        { id: randomUUID(), email },
+        randomUUID(),
+      );
+    const first = await offer(bob.email);
+    await expect(offer(bob.email.toUpperCase())).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'INVITATION_ALREADY_PENDING' },
+    });
+    await messages.emailInvitation(
+      owner.actor,
+      conv.id,
+      first.id,
+      first.revision,
+    );
+    const second = await offer(bob.email);
+    expect(second.state).toBe('PENDING');
+    await db.conversationEmailInvitation.update({
+      where: { id: second.id },
+      data: expired,
+    });
+    expect((await offer(bob.email)).state).toBe('PENDING');
+  });
+  it('pages search hits that share a creation millisecond without losing any', async () => {
+    const ext = app.get(MessagingExtensionsService),
+      token = 'tie' + randomUUID().slice(0, 8),
+      conv = await create('PRIVATE_GROUP', [alice]);
+    await accept(conv.id);
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++)
+      ids.push((await send(conv.id, owner, 'tie ' + token + ' ' + i)).id);
+    await db.messageEntry.updateMany({
+      where: { id: { in: ids } },
+      data: { createdAt: new Date(Date.now() - 60000) },
+    });
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 10; i++) {
+      const r = await ext.search(alice.actor, {
+        q: token,
+        limit: 2,
+        ...(cursor ? { cursor } : {}),
+      });
+      seen.push(...r.items.map((h) => h.message.id));
+      cursor = r.nextCursor ?? undefined;
+      if (!cursor) break;
+    }
+    expect([...seen].sort()).toEqual([...ids].sort());
+  });
+  it('refuses a second live invitation, replays idempotently, serializes concurrent submissions and allows re-invitation after revoke', async () => {
+    const conv = await create('PRIVATE_GROUP', [alice]);
+    const rev = async () => (await messages.get(owner.actor, conv.id)).revision;
+    const key = randomUUID(),
+      id = randomUUID();
+    await expect(
+      messages.invite(
+        owner.actor,
+        conv.id,
+        await rev(),
+        { id: randomUUID(), userId: alice.actor.userId },
+        randomUUID(),
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'INVITATION_ALREADY_PENDING' },
+    });
+    const first = await messages.invite(
+      owner.actor,
+      conv.id,
+      await rev(),
+      { id, userId: bob.actor.userId },
+      key,
+    );
+    expect(
+      await messages.invite(
+        owner.actor,
+        conv.id,
+        await rev(),
+        { id, userId: bob.actor.userId },
+        key,
+      ),
+    ).toMatchObject({ id: first.id, state: 'PENDING' });
+    const live = (userId: string) =>
+      db.conversationInvitation.count({
+        where: {
+          conversationId: conv.id,
+          state: 'PENDING',
+          Recipient: { userId },
+        },
+      });
+    expect(await live(bob.actor.userId)).toBe(1);
+    await messages.revokeInvitation(owner.actor, conv.id, first.id, 1);
+    expect(await live(bob.actor.userId)).toBe(0);
+    const race = outsider,
+      r0 = await rev();
+    const settled = await Promise.allSettled(
+      [0, 1, 2].map(() =>
+        messages.invite(
+          owner.actor,
+          conv.id,
+          r0,
+          { id: randomUUID(), userId: race.actor.userId },
+          randomUUID(),
+        ),
+      ),
+    );
+    expect(settled.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(await live(race.actor.userId)).toBe(1);
+    const again = await messages.invite(
+      owner.actor,
+      conv.id,
+      await rev(),
+      { id: randomUUID(), userId: bob.actor.userId },
+      randomUUID(),
+    );
+    expect(again.state).toBe('PENDING');
+    expect(await live(bob.actor.userId)).toBe(1);
+  });
 });

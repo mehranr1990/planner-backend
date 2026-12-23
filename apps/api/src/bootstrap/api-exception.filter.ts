@@ -81,6 +81,8 @@ const projectConflictReasons = new Set([
   'PORTFOLIO_SOURCE_CHANGED',
   // P07: Social ledger currency lock; fixed code only (the ledger currency is not forwarded).
   'LEDGER_CURRENCY_LOCKED',
+  // P08: one live pending invitation per recipient in a meeting or conversation; fixed code only.
+  'INVITATION_ALREADY_PENDING',
 ]);
 // Feature-level Shared gates; they reveal no resource, member or policy content.
 const forbiddenReasons = new Set([

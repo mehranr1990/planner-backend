@@ -317,13 +317,17 @@ export class MessagingExtensionsService {
     query: z.infer<typeof c.GlobalMessageSearchQuerySchema>,
   ) {
     const q = c.GlobalMessageSearchQuerySchema.parse(query);
-    const before = q.cursor
-      ? (() => {
-          const at = Date.parse(Buffer.from(q.cursor, 'base64url').toString());
-          if (Number.isNaN(at)) throw new BadRequestException();
-          return new Date(at);
-        })()
-      : null;
+    // Cursor = "<createdAt ISO>|<message id>" of the last returned hit (the
+    // legacy "<createdAt ISO>" form is still accepted).
+    let before: Date | null = null,
+      beforeId: string | null = null;
+    if (q.cursor) {
+      const [at, id] = Buffer.from(q.cursor, 'base64url').toString().split('|'),
+        time = Date.parse(at ?? '');
+      if (Number.isNaN(time)) throw new BadRequestException();
+      before = new Date(time);
+      beforeId = id ?? null;
+    }
     const actors = await this.authority.actors(actor);
     const conversations = await this.db.client.conversation.findMany({
       where: {
@@ -344,6 +348,7 @@ export class MessagingExtensionsService {
             text: q.q,
             limit: q.limit,
             before,
+            beforeId,
             after: q.after ? new Date(q.after + 'T00:00:00Z') : null,
             until: q.before
               ? new Date(Date.parse(q.before + 'T00:00:00Z') + 86400000)
@@ -370,7 +375,9 @@ export class MessagingExtensionsService {
       items,
       nextCursor:
         hits.length > q.limit
-          ? Buffer.from(items.at(-1)!.message.createdAt).toString('base64url')
+          ? Buffer.from(
+              items.at(-1)!.message.createdAt + '|' + items.at(-1)!.message.id,
+            ).toString('base64url')
           : null,
     });
   }

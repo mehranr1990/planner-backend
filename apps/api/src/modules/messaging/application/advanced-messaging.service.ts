@@ -931,6 +931,8 @@ export class AdvancedMessagingService {
       text: string;
       limit: number;
       before: Date | null;
+      /** Tie-break for `before` (cursor of the previous page): messages created in the same millisecond. */
+      beforeId?: string | null;
       after: Date | null;
       until: Date | null;
       link: boolean;
@@ -948,21 +950,33 @@ export class AdvancedMessagingService {
             ? {
                 createdAt: {
                   ...(f.after ? { gte: f.after } : {}),
-                  ...(f.before || f.until
-                    ? {
-                        lt:
-                          f.before && f.until
-                            ? f.before < f.until
-                              ? f.before
-                              : f.until
-                            : (f.before ?? f.until)!,
-                      }
-                    : {}),
+                  ...(f.beforeId && f.before
+                    ? f.until
+                      ? { lt: f.until }
+                      : {}
+                    : f.before || f.until
+                      ? {
+                          lt:
+                            f.before && f.until
+                              ? f.before < f.until
+                                ? f.before
+                                : f.until
+                              : (f.before ?? f.until)!,
+                        }
+                      : {}),
                 },
               }
             : {}),
+          ...(f.beforeId && f.before
+            ? {
+                OR: [
+                  { createdAt: { lt: f.before } },
+                  { createdAt: f.before, id: { lt: f.beforeId } },
+                ],
+              }
+            : {}),
         },
-        orderBy: { sequence: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 1000,
       });
       const needle = f.text.toLocaleLowerCase('und'),
@@ -982,7 +996,7 @@ export class AdvancedMessagingService {
           kind: s.conv.kind,
           message: view,
         });
-        if (hits.length >= f.limit) break;
+        if (hits.length > f.limit) break;
       }
       return hits;
     });

@@ -689,6 +689,24 @@ export class MeetingDocuments {
       where: { id: linkId, meetingId: s.meeting.id },
     });
   }
+  /** Associates a Project-scope task with its Project (no section, no milestone); no-op for other scopes and when already associated. */
+  private async projectLink(s: Op, taskId: string) {
+    if (s.kind !== 'PROJECT') return;
+    if (await s.tx.projectTask.findUnique({ where: { taskId } })) return;
+    const task = await s.tx.task.findFirst({
+      where: { id: taskId, spaceId: s.spaceId, scopeId: s.scopeId },
+      select: { id: true },
+    });
+    if (!task) return;
+    await s.tx.projectTask.create({
+      data: {
+        taskId,
+        spaceId: s.spaceId,
+        scopeId: s.scopeId,
+        projectId: s.scopeId,
+      },
+    });
+  }
   async convert(
     actor: RequestActor,
     id: string,
@@ -739,6 +757,8 @@ export class MeetingDocuments {
               throw new ConflictException({
                 code: 'ACTION_TASK_ALREADY_LINKED',
               });
+            // Repair: tasks converted before the Project association existed.
+            if (!personal && old.taskId) await this.projectLink(s, old.taskId);
             return old.id;
           }
           let taskId = body.taskId;
@@ -779,6 +799,9 @@ export class MeetingDocuments {
                   }),
                 )
               ).id;
+            // A Project task exists for the Project UI only through its
+            // ProjectTask association (list view, section, association read).
+            if (!personal) await this.projectLink(s, taskId);
           }
           const row = await s.tx.meetingTaskLink.create({
             data: {
