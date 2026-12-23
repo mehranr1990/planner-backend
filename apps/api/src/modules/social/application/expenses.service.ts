@@ -61,6 +61,17 @@ type Revision = Prisma.SocialExpenseRevisionGetPayload<{
   include: { shares: true };
 }>;
 const LIMIT = 5000;
+/** True when `other` is a different party on the opposite side of `mine` (same currency). */
+function oppositeSide(
+  mine: { userId: string; currency: string; netMinor: bigint },
+  other: { userId: string; currency: string; netMinor: bigint },
+) {
+  return (
+    other.userId !== mine.userId &&
+    other.currency === mine.currency &&
+    (mine.netMinor < 0n ? other.netMinor > 0n : other.netMinor < 0n)
+  );
+}
 /**
  * P6-03: recordkeeping and settlement accounting only. Pending proposals and
  * corrections never affect balances; nothing here moves money or writes
@@ -342,12 +353,7 @@ export class SocialExpensesService {
             // Same rule the settlement path applies: a counterparty is a party with an open
             // balance in this ledger; only the opposite side of my own balance is listed.
             const others = open
-              .filter(
-                (o) =>
-                  o.userId !== me &&
-                  o.currency === r.currency &&
-                  (r.netMinor < 0n ? o.netMinor > 0n : o.netMinor < 0n),
-              )
+              .filter((o) => oppositeSide(r, o))
               .map((o) => ({ o, actorId: actors.get(o.userId) ?? null }))
               .filter((x) => ledger.kind === 'ACTIVITY' || x.actorId)
               .sort((a, b) => (a.o.userId < b.o.userId ? -1 : 1))
@@ -1107,6 +1113,24 @@ export class SocialExpensesService {
             )
               throw new PayloadTooLargeException();
             await enforceLedgerCurrency(tx, this.ledgerKey(l), body.currency);
+            // Owner decision (P07): new settlements must run debtor to creditor, on the
+            // same effective (confirmed) balances the former-ledger counterparty list uses.
+            const open = await this.open(tx, this.where(l));
+            const mine = open.find(
+              (r) => r.userId === actor.userId && r.currency === body.currency,
+            );
+            const theirs = open.find(
+              (r) => r.userId === payeeUserId && r.currency === body.currency,
+            );
+            if (
+              !mine ||
+              !theirs ||
+              mine.netMinor >= 0n ||
+              !oppositeSide(mine, theirs)
+            )
+              throw new UnprocessableEntityException({
+                code: 'PARTICIPANT_INELIGIBLE',
+              });
             const row = await tx.socialSettlement.create({
               data: {
                 id: body.id,

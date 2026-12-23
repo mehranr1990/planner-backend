@@ -31,6 +31,19 @@ export const SocialObligationSchema = z.strictObject({
   owedMinor: Minor,
   receivableMinor: Minor,
 });
+/** SEC-4: Social-only block record; the owner's own block target so a re-block can use the listed revision. */
+export const SocialBlockSchema = z.strictObject({
+  id: z.uuid().nullable(),
+  conversationId: z.uuid().nullable(),
+  targetUserId: z.uuid().nullable(),
+  active: z.boolean(),
+  revision: z.number().int().positive(),
+});
+export const SocialBlockPageSchema = z.strictObject({
+  items: z.array(SocialBlockSchema).max(100),
+  nextCursor: z.string().nullable(),
+  hasMore: z.boolean(),
+});
 /** BE-02: a former participant's own open balance in a ledger they can no longer enter; amounts only. */
 /**
  * A person the caller may validly settle with in that ledger and currency under the

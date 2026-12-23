@@ -1771,7 +1771,6 @@ describe('P5-06 privacy lifecycle and REST recovery', () => {
       'conversationId',
       'id',
       'revision',
-      'targetUserId',
     ]);
     await db.authSession.delete({ where: { id: alice.actor.sessionId! } });
     await expect(messages.contacts.list(alice.actor, page)).rejects.toThrow();

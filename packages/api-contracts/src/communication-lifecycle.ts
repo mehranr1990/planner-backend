@@ -11,8 +11,6 @@ export const MessageRecoveryPageSchema = z.strictObject({
 export const DmContactBlockSchema = z.strictObject({
   id: z.uuid().nullable(),
   conversationId: z.uuid().nullable(),
-  /** The owner's own block target (already known to the owner); also returned for unblocked rows. */
-  targetUserId: z.uuid().nullable(),
   active: z.boolean(),
   revision: z.number().int().positive(),
 });

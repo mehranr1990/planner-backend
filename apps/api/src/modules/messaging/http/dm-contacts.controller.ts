@@ -23,7 +23,10 @@ import {
   expectedRevision,
   revisionTag,
 } from '../../../bootstrap/concurrency.js';
-import { DmContacts } from '../application/dm-contacts.service.js';
+import {
+  DmContacts,
+  withoutTarget,
+} from '../application/dm-contacts.service.js';
 import { MessagingGuard } from './messaging.controller.js';
 const empty = new ZodValidationPipe(c.ConversationEmptySchema);
 @Controller()
@@ -39,15 +42,16 @@ export class DmContactsController {
   ) {
     const r = await this.contacts.get(actor, id);
     res.setHeader('ETag', revisionTag(r.revision));
-    return r;
+    return withoutTarget(r);
   }
   @Get('messaging/blocks')
-  list(
+  async list(
     @CurrentActor() actor: RequestActor,
     @Query(new ZodValidationPipe(c.ConversationPageQuerySchema))
     q: z.infer<typeof c.ConversationPageQuerySchema>,
   ) {
-    return this.contacts.list(actor, q);
+    const page = await this.contacts.list(actor, q);
+    return { ...page, items: page.items.map(withoutTarget) };
   }
   @Post('messaging/blocks')
   async set(
@@ -68,7 +72,7 @@ export class DmContactsController {
       'blockId' in body,
     );
     res.setHeader('ETag', revisionTag(r.revision));
-    return r;
+    return withoutTarget(r);
   }
   @Post('messaging/blocks/replay')
   replay(

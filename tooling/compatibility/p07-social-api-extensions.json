@@ -1,22 +1,4 @@
 {
-  "get /api/v1/conversations/{id}/contact-block response 200": {
-    "previous": [
-      "c4cd08fc5e7587367e462d050b20d97db90bf5442b54ea14337785ea19abfedd"
-    ],
-    "approved": "308e975df55b72a9623efecd10cc7fd3c591285cb8e892456be33a79b6bf3020"
-  },
-  "get /api/v1/messaging/blocks response 200": {
-    "previous": [
-      "b74d7d1051f919f9423bfceebfa27ce9cc4dd716b80b29c1d22bdbbbe7b65f5a"
-    ],
-    "approved": "42fba12cc6688d38de2f32482371fcc7bb398132e1173e6d03c6b47160d04587"
-  },
-  "post /api/v1/messaging/blocks response 201": {
-    "previous": [
-      "c4cd08fc5e7587367e462d050b20d97db90bf5442b54ea14337785ea19abfedd"
-    ],
-    "approved": "308e975df55b72a9623efecd10cc7fd3c591285cb8e892456be33a79b6bf3020"
-  },
   "get /api/v1/social/blocks response 200": {
     "previous": [
       "b74d7d1051f919f9423bfceebfa27ce9cc4dd716b80b29c1d22bdbbbe7b65f5a"

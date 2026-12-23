@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import * as c from './social.js';
 import * as shared from './collaboration.js';
-import { SocialGroupLeaveSchema } from './social-lifecycle.js';
 import {
-  DmContactBlockSchema,
-  DmContactPageSchema,
-} from './communication-lifecycle.js';
+  SocialBlockPageSchema,
+  SocialBlockSchema,
+  SocialGroupLeaveSchema,
+} from './social-lifecycle.js';
+import {} from './communication-lifecycle.js';
 import { embeddedJsonSchema, pointerSegment } from './embedded-json-schema.js';
 import { SocialPendingInvitationPageSchema } from './client-invitations.js';
 import { RecipientInvitationProofSchema } from './backend-completion.js';
@@ -195,15 +196,15 @@ export function socialPaths(): Record<string, Record<string, unknown>> {
     empty,
     { key: true, revision: true, etag: true },
   );
-  add('/social/blocks', 'get', DmContactPageSchema, undefined, { page: true });
-  add(
-    '/social/blocks',
-    'post',
-    DmContactBlockSchema,
-    c.SocialBlockCreateSchema,
-    { key: true, revision: true, etag: true },
-  );
-  add('/social/blocks/{id}/unblock', 'post', DmContactBlockSchema, empty, {
+  add('/social/blocks', 'get', SocialBlockPageSchema, undefined, {
+    page: true,
+  });
+  add('/social/blocks', 'post', SocialBlockSchema, c.SocialBlockCreateSchema, {
+    key: true,
+    revision: true,
+    etag: true,
+  });
+  add('/social/blocks/{id}/unblock', 'post', SocialBlockSchema, empty, {
     key: true,
     revision: true,
     etag: true,

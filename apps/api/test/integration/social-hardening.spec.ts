@@ -526,6 +526,16 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
       ),
       'LEDGER_CURRENCY_MISMATCH',
     );
+    // Direction rule: the EUR debt (Bob owes Alice) must be effective before Bob can pay.
+    await expenses.decide(
+      alice.actor,
+      ref,
+      e.id,
+      'approve',
+      {},
+      e.revision,
+      key(),
+    );
     const settlement = {
       id: randomUUID(),
       payeeUserId: alice.actor.userId,
@@ -1006,6 +1016,202 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
     await status(expenses.list(bob.actor, ref, page), 404);
   });
 
+  describe('P07 owner decision: settlements run debtor to creditor', () => {
+    type Kind = 'GROUP' | 'ACTIVITY';
+    async function ledger(kind: Kind, zed: Person) {
+      const ref: Ref =
+        kind === 'GROUP'
+          ? { kind, id: (await group(bob, carol, dave, zed)).id }
+          : { kind, id: (await activity(null, 'Direction trip')).id };
+      if (kind === 'ACTIVITY')
+        for (const who of [bob, carol, dave, zed]) await attend(ref.id, who);
+      const book = async (
+        payer: Person,
+        amountMinor: string,
+        who: Person[],
+      ) => {
+        const e = await expenses.create(
+          bob.actor,
+          ref,
+          {
+            id: randomUUID(),
+            title: 'Direction',
+            currency: 'USD',
+            amountMinor,
+            payerUserId: payer.actor.userId,
+            method: 'EQUAL' as const,
+            incurredOn: '2030-12-01',
+            shares: who.map((p) => ({ userId: p.actor.userId })),
+          },
+          key(),
+        );
+        await expenses.decide(
+          alice.actor,
+          ref,
+          e.id,
+          'approve',
+          {},
+          e.revision,
+          key(),
+        );
+      };
+      // Alice +900, Dave +400 (creditors); Bob -850, Carol -450 (debtors); Zed has no balance.
+      await book(alice, '900', [bob, carol]);
+      await book(dave, '400', [bob]);
+      return ref;
+    }
+    async function pay(
+      ref: Ref,
+      from: Person,
+      to: Person,
+      amountMinor = '100',
+    ) {
+      const target =
+        ref.kind === 'GROUP'
+          ? {
+              payeeActorId: (
+                await db.sharedActor.findFirstOrThrow({
+                  where: { spaceId: ref.id, userId: to.actor.userId },
+                })
+              ).id,
+            }
+          : { payeeUserId: to.actor.userId };
+      return expenses.settle(
+        from.actor,
+        ref,
+        {
+          id: randomUUID(),
+          ...target,
+          currency: 'USD',
+          amountMinor,
+          note: null,
+        },
+        key(),
+      );
+    }
+    for (const kind of ['GROUP', 'ACTIVITY'] as const)
+      it(`${kind}: new settlements need a debtor payer and an opposite-side creditor payee; history is untouched`, async () => {
+        const zed = await person('Zed'),
+          eve = await person('Eve');
+        const ref = await ledger(kind, zed);
+        // History: a pre-existing same-side record (written before the rule) is left as is.
+        const legacy = await db.socialSettlement.create({
+          data: {
+            id: randomUUID(),
+            ...(kind === 'GROUP'
+              ? { groupId: ref.id }
+              : { activityId: ref.id }),
+            payerUserId: bob.actor.userId,
+            payeeUserId: carol.actor.userId,
+            currency: 'USD',
+            scale: 2,
+            amountMinor: 50n,
+            creationKeyHash: 'a'.repeat(64),
+            creationFingerprint: 'b'.repeat(64),
+          },
+        });
+        const refused = [
+          [bob, carol], // co-debtors
+          [carol, bob],
+          [alice, dave], // two creditors
+          [dave, alice],
+          [alice, bob], // a creditor cannot be the payer
+          [bob, zed], // payee without an open balance
+          [zed, alice], // payer without an open balance
+        ] as const;
+        for (const [from, to] of refused)
+          await reason(pay(ref, from, to), 'PARTICIPANT_INELIGIBLE');
+        // An outsider payee is ineligible and an outsider caller cannot enter the ledger.
+        await status(
+          expenses.settle(
+            bob.actor,
+            ref,
+            {
+              id: randomUUID(),
+              payeeUserId: eve.actor.userId,
+              currency: 'USD',
+              amountMinor: '1',
+              note: null,
+            },
+            key(),
+          ),
+          422,
+        );
+        await status(pay(ref, eve, alice), 404);
+        const before = (await expenses.settlements(bob.actor, ref, page)).items;
+        expect(before.map((s) => s.id)).toEqual([legacy.id]);
+        // Valid debtor to creditor directions are accepted.
+        expect(await pay(ref, bob, alice)).toMatchObject({
+          payerUserId: bob.actor.userId,
+          payeeUserId: alice.actor.userId,
+        });
+        await pay(ref, bob, dave);
+        await pay(ref, carol, alice);
+        const after = (await expenses.settlements(bob.actor, ref, page)).items;
+        expect(after).toHaveLength(3); // Bob sees only his own records
+        expect(after.find((s) => s.id === legacy.id)).toEqual(before[0]);
+        // A former debtor's first payment follows the same rule.
+        if (kind === 'GROUP') {
+          const check = await exit.check(bob.actor, ref.id);
+          await exit.leave(bob.actor, ref.id, check.membershipRevision, {
+            outstandingBalanceConfirmation: check.departureConfirmation!,
+          });
+        } else await activities.leave(bob.actor, ref.id, key());
+        const [row] = (await expenses.formerLedgers(bob.actor, page)).items;
+        expect(row!.eligibleCounterparties).toHaveLength(2);
+        await reason(pay(ref, bob, carol), 'PARTICIPANT_INELIGIBLE');
+        await reason(pay(ref, bob, zed), 'PARTICIPANT_INELIGIBLE');
+        expect(await pay(ref, bob, dave, '10')).toMatchObject({
+          payeeUserId: dave.actor.userId,
+        });
+      });
+  });
+  it('BE-18: an explicit Activity currency under a Group is used, locks on its own first record and never mixes with the Group', async () => {
+    const g = await group(bob),
+      gv = await groups.read(alice.actor, g.id);
+    await groups.patch(
+      alice.actor,
+      g.id,
+      { ledgerCurrency: 'EUR' },
+      gv.revision,
+    );
+    const a = await activities.create(
+      alice.actor,
+      {
+        id: randomUUID(),
+        groupId: g.id,
+        template: 'TRAVEL' as const,
+        title: 'Dollar leg',
+        description: null,
+        timezone: 'UTC',
+        startsAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+        endsAt: new Date(Date.now() + 33 * 86400000).toISOString(),
+        ledgerCurrency: 'USD',
+      },
+      key(),
+    );
+    expect(a).toMatchObject({ ledgerCurrency: 'USD', ledgerLocked: false });
+    const ref: Ref = { kind: 'ACTIVITY', id: a.id };
+    await attend(a.id, bob);
+    await approved(ref, '500', [bob]);
+    expect(await activities.read(alice.actor, a.id)).toMatchObject({
+      ledgerCurrency: 'USD',
+      ledgerLocked: true,
+    });
+    expect(await groups.read(alice.actor, g.id)).toMatchObject({
+      ledgerCurrency: 'EUR',
+      ledgerLocked: false,
+    });
+    // No mixed currencies: the Activity ledger stays USD and the Group ledger stays EUR.
+    await reason(
+      expenses.create(bob.actor, ref, { ...eur(bob), id: randomUUID() }, key()),
+      'LEDGER_CURRENCY_MISMATCH',
+    );
+    await reason(
+      propose(bob, { kind: 'GROUP', id: g.id }, '100', [bob]),
+      'LEDGER_CURRENCY_MISMATCH',
+    );
+  });
   it('after Group deletion and past the deadline, parties keep only their own ledger', async () => {
     const eve = await person('Eve');
     const g = await group(bob, carol, dave);

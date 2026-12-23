@@ -20,6 +20,11 @@ import { messageKey, messageVersion } from './contact-command.js';
 type Tx = Prisma.TransactionClient;
 const hash = (s: unknown) =>
   createHash('sha256').update(JSON.stringify(s)).digest('hex');
+/** Messaging block results never expose the counterparty id (privacy guard); Social paths keep it. */
+export function withoutTarget<T extends { targetUserId?: unknown }>(row: T) {
+  const { targetUserId: _t, ...rest } = row;
+  return rest;
+}
 @Injectable()
 export class DmContacts {
   private readonly views = new WeakMap<
