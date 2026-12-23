@@ -42,6 +42,7 @@ import { planningPaths } from './planning-openapi.js';
 import { calendarPaths } from './calendar-openapi.js';
 import { habitPaths } from './habits-openapi.js';
 import { projectGapPaths } from './project-gap-closure-openapi.js';
+import { applyP10Deprecations } from './openapi-deprecations.js';
 import { z } from 'zod';
 import { filePaths } from './files-openapi.js';
 import {
@@ -374,6 +375,7 @@ export function createOpenApiDocument() {
     ...messagesMeetingsGapPaths(),
   }))
     paths[path] = { ...paths[path], ...operations };
+  applyP10Deprecations(paths);
   return document;
 }
 

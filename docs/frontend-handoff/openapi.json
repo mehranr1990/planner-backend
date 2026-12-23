@@ -184853,7 +184853,10 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: GET /api/v1/teams/{id}/sent-invitations.\n\nMigration: call GET /api/v1/teams/{id}/sent-invitations?state=PENDING (same pending, unexpired rows, same authority and cursor paging with limit up to 100). The replacement also accepts state ACCEPTED, DECLINED, REVOKED and EXPIRED and returns a superset of fields (recipientEmail, createdAt, sentAt). Only this GET is deprecated: POST /api/v1/teams/{id}/invitations on the same path is unchanged and in use.\n\nKnown consumers: no Backend smoke script, CI job or Client call uses this GET (the Client reads sent-invitations); Backend service test messaging.spec.ts covers the shared pendingSent method.\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": ["GET /api/v1/teams/{id}/sent-invitations"]
       }
     },
     "/api/v1/teams/{id}/invitations/{offerId}": {
@@ -270805,7 +270808,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Preferred path: POST /api/v1/conversations/{id}/advanced-actions with {action:\"compose\"} (adds replyToId and mentions; result is {resourceId, revision}, without the message sequence). This legacy send is NOT deprecated: it remains supported with its ConversationMessage response (201, including sequence), and still requires Idempotency-Key.\n\nKnown consumers: Backend smoke tooling/scripts/p5-01-smoke.ts and p5-06-smoke.ts; Backend messaging.spec.ts (cross-origin 403 and 201 cases). The Client sends through advanced-actions."
       },
       "get": {
         "operationId": "messaginggetconversationsidmessages",
@@ -271039,7 +271043,12 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: GET /api/v1/conversations/{id}/media-timeline.\n\nMigration: this route reads the TEXT-only message table and silently OMITS deleted or hidden messages; media-timeline returns TEXT, FORWARD and MEDIA entries and keeps TOMBSTONES (state VISIBLE, DELETED, HIDDEN or UNAVAILABLE). Page shape and cursor differ (ConversationMessagePage with highWatermark here; hasMore and changeCursor there). Membership and history-after-join rules are the same. A limit above 100 answers 400.\n\nKnown consumers: Backend smoke tooling/scripts/p5-01-smoke.ts and p5-02-smoke.ts call this route (not in the CI workflow); Backend messaging.spec.ts asserts limit=101 returns 400 and calls the service about 50 times; the Client does not call it (history uses media-timeline).\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": [
+          "GET /api/v1/conversations/{id}/media-timeline"
+        ]
       }
     },
     "/api/v1/meetings/{id}/email-invitations": {
@@ -351054,7 +351063,13 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: GET /api/v1/conversations/{id}/media-timeline; GET /api/v1/conversations/{id}/recovery.\n\nMigration: this route returns only TEXT and FORWARD entries with a {content:{text}} projection and an \"advanced-changes:\" cursor. media-timeline returns every kind (including MEDIA) with text, attachments and state, skips HIDDEN entries, and uses a different page shape and cursor (hasMore, changeCursor). Use recovery for resync. Membership gate and history-after-join rules are the same. The response schema stays in components because pins, threads, mentions and message-search share it.\n\nKnown consumers: Backend smoke tooling/scripts/p5-02-smoke.ts calls this route (not in the CI workflow); Backend service tests in messaging.spec.ts exercise the shared service method; the Client uses its generated response type only (ApiItem in api-messaging-repository.ts), not the HTTP call.\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": [
+          "GET /api/v1/conversations/{id}/media-timeline",
+          "GET /api/v1/conversations/{id}/recovery"
+        ]
       }
     },
     "/api/v1/conversations/{id}/message-changes": {
@@ -351440,7 +351455,12 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: GET /api/v1/conversations/{id}/media-changes.\n\nMigration: media-changes is a superset. This route filters to TEXT and FORWARD (cursor context \"advanced-changes:\"); media-changes returns every kind with the rich view (cursor context \"rich-changes:\"). Obtain the first cursor from the changeCursor of media-timeline or recovery; cursors are not interchangeable between the two feeds.\n\nKnown consumers: Backend smoke tooling/scripts/p5-02-smoke.ts calls this route with a cursor (not in the CI workflow); Backend service tests in messaging.spec.ts; no Client caller (generated types only).\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": [
+          "GET /api/v1/conversations/{id}/media-changes"
+        ]
       }
     },
     "/api/v1/conversations/{id}/threads/{messageId}": {
@@ -353401,7 +353421,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Preferred conversation search: GET /api/v1/conversations/{id}/media-search. GET /api/v1/messaging/search?conversationId= is NOT an equivalent replacement: a non-member receives an empty 200, the query needs at least 2 characters, limit is capped at 50, and only the newest 1000 candidate messages are searched. This legacy route is NOT deprecated and remains supported."
       }
     },
     "/api/v1/conversations/{id}/message-details/{messageId}": {
@@ -381908,7 +381929,15 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: POST /api/v1/companies/{id}/contexts/{scopeId}/finance/budgets/{budgetId}/change-requests; GET /api/v1/companies/{id}/contexts/{scopeId}/finance/budget-change-requests/{requestId}; POST /api/v1/companies/{id}/contexts/{scopeId}/finance/budget-change-requests/{requestId}/decision; POST /api/v1/companies/{id}/contexts/{scopeId}/finance/budget-change-requests/{requestId}/withdraw.\n\nMigration: this route ALWAYS answers 409 BUDGET_CHANGE_APPROVAL_REQUIRED (after the 404/412 checks); it has no success path. Create a budget change request with POST .../finance/budgets/{budgetId}/change-requests (requires Idempotency-Key), then read, decide or withdraw it through the budget-change-requests operations. Budget archive is unchanged (PATCH .../finance/budgets/{target}/archive).\n\nKnown consumers: no Backend smoke script or CI job calls this route; Client source has no caller (generated types only).\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": [
+          "POST /api/v1/companies/{id}/contexts/{scopeId}/finance/budgets/{budgetId}/change-requests",
+          "GET /api/v1/companies/{id}/contexts/{scopeId}/finance/budget-change-requests/{requestId}",
+          "POST /api/v1/companies/{id}/contexts/{scopeId}/finance/budget-change-requests/{requestId}/decision",
+          "POST /api/v1/companies/{id}/contexts/{scopeId}/finance/budget-change-requests/{requestId}/withdraw"
+        ]
       }
     },
     "/api/v1/companies/{id}/contexts/{scopeId}/finance/budgets/{target}/archive": {
@@ -395692,7 +395721,12 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: POST /api/v1/companies/{id}/contexts/{scopeId}/finance/approvals/{approvalId}/decision-receipts.\n\nMigration: same service logic, input and output schemas, If-Match revision check and permission as the replacement. Difference: the replacement REQUIRES an Idempotency-Key header (this route does not). This is the Company financial approval decision; the legacy expense family (expenses/{target}/decision, submit, reviewer) is a separate set of operations and is not deprecated.\n\nKnown consumers: no Backend smoke script or CI job calls this route; Client source decides through decision-receipts (generated types only reference this route).\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": [
+          "POST /api/v1/companies/{id}/contexts/{scopeId}/finance/approvals/{approvalId}/decision-receipts"
+        ]
       }
     },
     "/api/v1/companies/{id}/contexts/{scopeId}/finance/approvals/{target}/escalate": {
@@ -423374,7 +423408,13 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: POST /api/v1/projects/{projectId}/workflow-drafts; POST /api/v1/projects/{projectId}/workflow-drafts/{draftId}/publish.\n\nMigration: same publish permission and the same WORKFLOW_PUBLICATION_CONFLICT error. This route publishes in one call with a caller-chosen workflow id (version 1, Idempotency-Key required) and returns the workflow version view. The replacement is POST workflow-drafts (workflowId null, baseRevision 0), optionally PATCH and GET publish-preview, then POST workflow-drafts/{draftId}/publish (If-Match draft revision, Idempotency-Key); the first publish makes the workflow id equal to the draft id and the response is the draft view (state PUBLISHED, publishedVersion), so re-read the workflow afterwards.\n\nKnown consumers: Backend tooling/testing/task-tools-compiled-smoke.ts POSTs /workflows as fixture setup (run by tooling/scripts/p2-04-smoke.ts); project-tools.spec.ts asserts only a CSRF 403 on it; template project creation uses the service, not this route; the Client does not call it (generated types only).\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": [
+          "POST /api/v1/projects/{projectId}/workflow-drafts",
+          "POST /api/v1/projects/{projectId}/workflow-drafts/{draftId}/publish"
+        ]
       }
     },
     "/api/v1/projects/{projectId}/workflows/{workflowId}/versions": {
@@ -424065,7 +424105,14 @@
               }
             }
           }
-        }
+        },
+        "description": "DEPRECATED. Replacement: POST /api/v1/projects/{projectId}/workflow-drafts; GET /api/v1/projects/{projectId}/workflow-drafts/{draftId}/publish-preview; POST /api/v1/projects/{projectId}/workflow-drafts/{draftId}/publish.\n\nMigration: create a draft with workflowId and baseRevision (a stale base answers 409 at create), optionally PATCH it, read publish-preview, then publish (If-Match draft revision, Idempotency-Key). Stale-base detection persists at publish time (409 WORKFLOW_PUBLICATION_CONFLICT) and competing drafts conflict. This route takes If-Match workflow.revision and returns the workflow version view; the draft publish returns the draft view. Permissions are identical.\n\nKnown consumers: no Backend smoke script or HTTP test calls this route; new workflow versions are exercised through draft publish in project-execution.spec.ts; the Client does not call it (generated types only).\n\nNo removal date; this operation is retained and keeps working.",
+        "deprecated": true,
+        "x-planexa-replacement": [
+          "POST /api/v1/projects/{projectId}/workflow-drafts",
+          "GET /api/v1/projects/{projectId}/workflow-drafts/{draftId}/publish-preview",
+          "POST /api/v1/projects/{projectId}/workflow-drafts/{draftId}/publish"
+        ]
       }
     },
     "/api/v1/projects/{projectId}/tasks/{taskId}/workflow": {
