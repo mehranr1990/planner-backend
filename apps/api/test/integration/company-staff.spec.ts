@@ -910,7 +910,7 @@ describe('P4-02 staff privacy, availability and exclusive Company allocations', 
         .items,
     ).toHaveLength(2);
   });
-  it('redacts sensitive case and entries without permitting later revival', async () => {
+  it('D3: the subject cannot erase their own case; the issuing manager can, and the erasure is final', async () => {
     const { co, subject, reviewer } = await fixture(),
       row = await employeeCase(co.id, subject, reviewer);
     await cases.append(
@@ -923,10 +923,19 @@ describe('P4-02 staff privacy, availability and exclusive Company allocations', 
       randomUUID(),
     );
     await expect(
-      cases.erase(owner.actor, co.id, co.id, row.id, 2),
+      cases.erase(member.actor, co.id, co.id, row.id, 2),
     ).rejects.toHaveProperty('status', 403);
+    // Callers who cannot see the case still get the hidden answer.
+    await expect(
+      cases.erase(outsider.actor, co.id, co.id, row.id, 2),
+    ).rejects.toHaveProperty('status', 404);
     expect(
-      await cases.erase(member.actor, co.id, co.id, row.id, 2),
+      await client.companyEmployeeCase.findUniqueOrThrow({
+        where: { id: row.id },
+      }),
+    ).toMatchObject({ reason: row.reason, redactedAt: null, revision: 2 });
+    expect(
+      await cases.erase(owner.actor, co.id, co.id, row.id, 2),
     ).toMatchObject({ reason: null, evidence: null, revision: 3 });
     expect(
       (await cases.entries(admin.actor, co.id, co.id, row.id, { limit: 25 }))

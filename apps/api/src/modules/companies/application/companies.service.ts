@@ -1231,6 +1231,8 @@ export class CompaniesService {
       await this.access.read(actor, id, (ctx) => this.path(ctx, scopeId));
     return this.access.leave(actor, id, scopeId, revision);
   }
+  // P06-D D5: Owner and Org Admin read and publish a department policy as control-plane authority, without a
+  // department seat (see `visible`). This never extends to department staff content or employee files.
   async policy(actor: RequestActor, id: string, scopeId: string) {
     await this.hint(id);
     return this.access.read(actor, id, async (ctx) => {

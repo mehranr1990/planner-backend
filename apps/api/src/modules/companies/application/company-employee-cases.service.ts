@@ -290,7 +290,15 @@ export class CompanyEmployeeCasesService {
       caseId,
       async (s) => {
         const row = await this.row(s, caseId);
-        if (!this.op.self(s, ref(row, 'subject')))
+        // D3: the subject can never erase their own case. The authorised disposition is made by the manager
+        // who issued it (author) or its named reviewer (an administrator); the audit row records who and when.
+        if (
+          this.op.self(s, ref(row, 'subject')) ||
+          !(
+            this.op.self(s, ref(row, 'author')) ||
+            (this.op.self(s, ref(row, 'reviewer')) && this.op.access.isAdmin(s))
+          )
+        )
           throw new ForbiddenException();
         this.op.match(row.revision, revision);
         await this.op.erasureAllowed(s.tx, id);

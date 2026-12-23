@@ -141,6 +141,67 @@ it.each([
   },
 );
 
+it.each([
+  'SENSITIVE_ERASURE_DISPOSITION_REQUIRED',
+  'EXPLICIT_DEFAULT_OVERRIDE_REQUIRED',
+  'FUTURE_OBSERVATION_FORBIDDEN',
+  'PORTFOLIO_SOURCE_CHANGED',
+])(
+  'exposes the reviewed P06-D %s reason only as a conflict, with no internal data',
+  (code) => {
+    const { status, body, id } = reply(
+      new ConflictException({
+        code,
+        holdId: 'private-id',
+        scopeId: 'private-scope',
+        message: 'private SQL',
+      }),
+    );
+    expect(status).toHaveBeenCalledWith(409);
+    expect(body).toEqual({
+      error: {
+        code: 'CONFLICT',
+        message: 'Resource conflict',
+        requestId: id,
+        details: [{ path: '', code }],
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(/private/);
+  },
+);
+
+it('exposes UNSCANNED_FILES_BLOCKED only as a forbidden envelope', () => {
+  const { status, body, id } = reply(
+    new ForbiddenException({
+      code: 'UNSCANNED_FILES_BLOCKED',
+      scanner: 'private-scanner',
+    }),
+  );
+  expect(status).toHaveBeenCalledWith(403);
+  expect(body).toEqual({
+    error: {
+      code: 'FORBIDDEN',
+      message: 'Access denied',
+      requestId: id,
+      details: [{ path: '', code: 'UNSCANNED_FILES_BLOCKED' }],
+    },
+  });
+  expect(JSON.stringify(body)).not.toMatch(/private/);
+});
+
+it('does not publish a P06-D reason on a status it was not reviewed for', () => {
+  for (const exception of [
+    new ForbiddenException({ code: 'SENSITIVE_ERASURE_DISPOSITION_REQUIRED' }),
+    new ForbiddenException({ code: 'EXPLICIT_DEFAULT_OVERRIDE_REQUIRED' }),
+    new ForbiddenException({ code: 'FUTURE_OBSERVATION_FORBIDDEN' }),
+    new ForbiddenException({ code: 'PORTFOLIO_SOURCE_CHANGED' }),
+    new ConflictException({ code: 'UNSCANNED_FILES_BLOCKED' }),
+    new NotFoundException({ code: 'UNSCANNED_FILES_BLOCKED' }),
+    new BadRequestException({ code: 'FUTURE_OBSERVATION_FORBIDDEN' }),
+  ])
+    expect(reply(exception).body.error.details).toBeUndefined();
+});
+
 it('exposes the reviewed APPROVAL_ROLE_REQUIRED reason only as a forbidden envelope', () => {
   const { body, id } = reply(
     new ForbiddenException({

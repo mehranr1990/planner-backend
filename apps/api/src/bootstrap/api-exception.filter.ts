@@ -74,6 +74,11 @@ const projectConflictReasons = new Set([
   'WORKFLOW_VERSION_IMMUTABLE',
   'ASSET_TAG_CONFLICT',
   'RETURN_DATE_INVALID',
+  // P06-D: reviewed Company completion outcomes; fixed codes only, no identifier or content is forwarded.
+  'SENSITIVE_ERASURE_DISPOSITION_REQUIRED',
+  'EXPLICIT_DEFAULT_OVERRIDE_REQUIRED',
+  'FUTURE_OBSERVATION_FORBIDDEN',
+  'PORTFOLIO_SOURCE_CHANGED',
 ]);
 // Feature-level Shared gates; they reveal no resource, member or policy content.
 const forbiddenReasons = new Set([
@@ -86,6 +91,8 @@ const forbiddenReasons = new Set([
   'SELF_PAYMENT_FORBIDDEN',
   // P06-C: the caller's role does not match the pending approval step.
   'APPROVAL_ROLE_REQUIRED',
+  // P06-D: file content is unavailable while malware scanning is not enforced.
+  'UNSCANNED_FILES_BLOCKED',
 ]);
 const publicReasons: Partial<Record<number, Set<string>>> = {
   403: forbiddenReasons,

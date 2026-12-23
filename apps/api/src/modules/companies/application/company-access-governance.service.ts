@@ -565,6 +565,9 @@ export class CompanyAccessGovernanceService {
       body.id,
       async (s) => {
         this.admin(s);
+        // D8: separation of duties. An administrator may inspect their own access but another reviewer must certify it.
+        if (s.me.accessId === body.member.accessId)
+          throw new ForbiddenException();
         await this.op.member(s, body.member);
         const result = await this.op.once(
           s,

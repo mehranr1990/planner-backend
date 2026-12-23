@@ -1685,6 +1685,343 @@ describe('Company Backend completion: currency, directory, KPIs, resource approv
     await expect(files.pack(admin.actor, co.id, subject.id)).rejects.toThrow();
   });
 
+  async function heldCompany() {
+    const held = 'synthetic-hold-' + randomUUID(),
+      base = await client.sharedRetentionPolicy.findUniqueOrThrow({
+        where: { version },
+      }),
+      config = base.configuration as Record<string, unknown>;
+    await client.sharedRetentionPolicy.create({
+      data: {
+        version: held,
+        approvalReference: 'SYNTHETIC-ONLY',
+        configuration: {
+          ...config,
+          policyVersion: held,
+          holds: [
+            {
+              id: randomUUID(),
+              state: 'ACTIVE',
+              nextReviewAt: new Date(Date.now() + 86400000).toISOString(),
+              basis: 'synthetic',
+              authority: 'synthetic operator',
+              scope: 'Company fixture',
+              releaseEvidence: null,
+            },
+          ],
+        },
+      },
+    });
+    const co = await companies.create(
+      owner.actor,
+      {
+        id: randomUUID(),
+        title: 'Company under hold',
+        retentionPolicyVersion: held,
+      },
+      randomUUID(),
+    );
+    const subject = await admit(co.id),
+      reviewer = await admit(co.id, admin, 'ORG_ADMIN');
+    return { co, subject, reviewer };
+  }
+  async function hrDocument(
+    files: CompanyEmployeeFilesService,
+    f: {
+      co: { id: string };
+      subject: { id: string };
+      reviewer: { id: string; generation: number };
+    },
+  ) {
+    await files.grant(
+      owner.actor,
+      f.co.id,
+      {
+        id: randomUUID(),
+        grantee: { accessId: f.reviewer.id, generation: f.reviewer.generation },
+        kind: 'HR',
+        expiresAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+      randomUUID(),
+    );
+    const bytes = Buffer.from('Retained employee document');
+    const doc = await files.addDocument(
+      admin.actor,
+      f.co.id,
+      f.subject.id,
+      {
+        id: randomUUID(),
+        title: 'Evidence',
+        kind: 'CONTRACT',
+        upload: {
+          filename: 'evidence.txt',
+          mimeType: 'text/plain',
+          expectedSize: bytes.length,
+        },
+      },
+      randomUUID(),
+    );
+    return files.complete(
+      admin.actor,
+      f.co.id,
+      f.subject.id,
+      doc.id,
+      doc.revision,
+      Readable.from([bytes]),
+      String(bytes.length),
+    );
+  }
+  it('D2: permanent employee-document removal is blocked by a retention hold and stays HR-only', async () => {
+    const files = app.get(CompanyEmployeeFilesService);
+    const held = await heldCompany(),
+      doc = await hrDocument(files, held);
+    await expect(
+      files.remove(
+        admin.actor,
+        held.co.id,
+        held.subject.id,
+        doc.id,
+        doc.revision,
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'SENSITIVE_ERASURE_DISPOSITION_REQUIRED' },
+    });
+    // The subject (SELF) and an ungranted administrator are still refused before any hold check.
+    await expect(
+      files.remove(
+        member.actor,
+        held.co.id,
+        held.subject.id,
+        doc.id,
+        doc.revision,
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    // The document is untouched and still downloadable.
+    const down = await files.download(
+      admin.actor,
+      held.co.id,
+      held.subject.id,
+      doc.id,
+    );
+    const chunks: Buffer[] = [];
+    for await (const chunk of down.stream)
+      chunks.push(Buffer.from(chunk as Buffer));
+    expect(Buffer.concat(chunks).toString()).toBe('Retained employee document');
+    // Without a hold or obligation the same HR removal still succeeds.
+    const free = await fixture(),
+      removable = await hrDocument(files, free);
+    expect(
+      await files.remove(
+        admin.actor,
+        free.co.id,
+        free.subject.id,
+        removable.id,
+        removable.revision,
+      ),
+    ).toEqual({ id: removable.id, removed: true });
+  });
+  it('D1: a retention hold keeps audit and operations reads available but still blocks sensitive exports', async () => {
+    const held = await heldCompany(),
+      window = {
+        fromDate: '2026-11-01',
+        toDate: '2026-11-08',
+        timezone: 'UTC',
+      };
+    for (const who of [owner, admin]) {
+      expect(
+        await reports.operations(who.actor, held.co.id, held.co.id, window),
+      ).toMatchObject({ memberCount: expect.any(Number) });
+      const audit = await reports.audit(who.actor, held.co.id, held.co.id, {
+        limit: 100,
+      });
+      expect(audit).toHaveProperty('items');
+    }
+    // Reading recorded access (company.report.operations) and writing audit rows is not blocked by the hold.
+    expect(
+      (await reports.audit(owner.actor, held.co.id, held.co.id, { limit: 100 }))
+        .items.length,
+    ).toBeGreaterThan(0);
+    // Authorization is unchanged: a plain member still cannot read either.
+    await expect(
+      reports.operations(member.actor, held.co.id, held.co.id, window),
+    ).rejects.toThrow();
+    await expect(
+      reports.audit(member.actor, held.co.id, held.co.id, { limit: 10 }),
+    ).rejects.toThrow();
+    // Exports keep their restriction and 409 during the hold.
+    for (const dataset of ['OPERATIONS', 'AUDIT'] as const)
+      await expect(
+        reports.export(owner.actor, held.co.id, held.co.id, {
+          ...window,
+          dataset,
+          format: 'JSON',
+        }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'SENSITIVE_ERASURE_DISPOSITION_REQUIRED' },
+      });
+  });
+  it('D4: a refused employee-document download is never recorded as a download', async () => {
+    const files = app.get(CompanyEmployeeFilesService),
+      f = await fixture();
+    await files.grant(
+      owner.actor,
+      f.co.id,
+      {
+        id: randomUUID(),
+        grantee: { accessId: f.reviewer.id, generation: f.reviewer.generation },
+        kind: 'HR',
+        expiresAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+      randomUUID(),
+    );
+    const bytes = Buffer.from('Download audit document'),
+      add = (title: string) =>
+        files.addDocument(
+          admin.actor,
+          f.co.id,
+          f.subject.id,
+          {
+            id: randomUUID(),
+            title,
+            kind: 'CONTRACT',
+            upload: {
+              filename: 'audit.txt',
+              mimeType: 'text/plain',
+              expectedSize: bytes.length,
+            },
+          },
+          randomUUID(),
+        );
+    const pending = await add('Never completed');
+    const states = async (documentId: string) => ({
+      audit: (
+        await client.sharedAuditEvent.findMany({
+          where: { spaceId: f.co.id, resourceId: documentId },
+          orderBy: { occurredAt: 'asc' },
+        })
+      )
+        .map((r) => r.action)
+        .filter((a) => a.startsWith('company.employee.document.download.')),
+      logged: await client.companyEmployeeFileLog.count({
+        where: { spaceId: f.co.id, targetId: documentId, action: 'DOWNLOAD' },
+      }),
+    });
+    // Not READY: the request is refused, so there is an attempt and a refusal but no download.
+    await expect(
+      files.download(admin.actor, f.co.id, f.subject.id, pending.id),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await states(pending.id)).toEqual({
+      audit: [
+        'company.employee.document.download.attempt',
+        'company.employee.document.download.refused',
+      ],
+      logged: 0,
+    });
+    // An unauthorized caller leaves no authorized-download evidence at all.
+    await expect(
+      files.download(viewer.actor, f.co.id, f.subject.id, pending.id),
+    ).rejects.toThrow();
+    expect((await states(pending.id)).logged).toBe(0);
+    // READY: attempt then authorized, and exactly one employee-visible DOWNLOAD entry.
+    const doc = await add('Completed');
+    const ready = await files.complete(
+      admin.actor,
+      f.co.id,
+      f.subject.id,
+      doc.id,
+      doc.revision,
+      Readable.from([bytes]),
+      String(bytes.length),
+    );
+    const down = await files.download(
+      admin.actor,
+      f.co.id,
+      f.subject.id,
+      ready.id,
+    );
+    down.stream.destroy();
+    expect(await states(ready.id)).toEqual({
+      audit: [
+        'company.employee.document.download.attempt',
+        'company.employee.document.download.authorized',
+      ],
+      logged: 1,
+    });
+    const opened = await files.file(member.actor, f.co.id, f.subject.id);
+    expect(
+      opened.status === 'open' &&
+        opened.log.filter((l) => l.action === 'DOWNLOAD'),
+    ).toHaveLength(1);
+  });
+  it('D5: Owner and Org Admin manage a department policy without a seat but not its private content or employee files', async () => {
+    const files = app.get(CompanyEmployeeFilesService);
+    const { co, subject } = await fixture();
+    const dept = await companies.createContext(
+      owner.actor,
+      co.id,
+      null,
+      { id: randomUUID(), title: 'Isolated department' },
+      randomUUID(),
+    );
+    const roles = ['OWNER', 'ORG_ADMIN', 'DEPT_MANAGER'] as const,
+      rules = (extra: 'structure.read' | 'directory.read') => [
+        {
+          key: extra,
+          mode: 'DEFAULT' as const,
+          roles: [...roles],
+          overrideDefault: false,
+        },
+      ],
+      page = { limit: 25 };
+    // Neither holds a seat in the department.
+    for (const [who, label] of [
+      [owner, 'owner'],
+      [admin, 'org admin'],
+    ] as const) {
+      const read = await companies.policy(who.actor, co.id, dept.id);
+      expect(read.scopeId, label).toBe(dept.id);
+      await expect(
+        staff.profiles(who.actor, co.id, dept.id, page),
+        label,
+      ).rejects.toHaveProperty('status', 404);
+      await expect(
+        staff.directory(who.actor, co.id, dept.id, page),
+        label,
+      ).rejects.toHaveProperty('status', 404);
+      // Employee files are root-only and sealed without an explicit HR grant.
+      await expect(
+        files.file(who.actor, co.id, subject.id),
+        label,
+      ).resolves.toMatchObject({ status: 'sealed' });
+      await expect(
+        files.download(who.actor, co.id, subject.id, randomUUID()),
+        label,
+      ).rejects.toThrow();
+    }
+    const first = await companies.policy(owner.actor, co.id, dept.id);
+    await companies.publish(owner.actor, co.id, dept.id, first.version, {
+      rules: rules('structure.read'),
+    });
+    const second = await companies.policy(admin.actor, co.id, dept.id);
+    expect(second.version).toBe(first.version + 1);
+    await companies.publish(admin.actor, co.id, dept.id, second.version, {
+      rules: rules('directory.read'),
+    });
+    expect((await companies.policy(owner.actor, co.id, dept.id)).version).toBe(
+      second.version + 1,
+    );
+    // An ordinary Member without a seat can neither read nor publish the policy.
+    await expect(
+      companies.policy(viewer.actor, co.id, dept.id),
+    ).rejects.toHaveProperty('status', 404);
+    await expect(
+      companies.publish(viewer.actor, co.id, dept.id, second.version + 1, {
+        rules: rules('structure.read'),
+      }),
+    ).rejects.toThrow();
+  });
   it('OD-5: administrators transfer an employee between departments with blockers, new seat and history', async () => {
     const { co } = await fixture();
     const dept = (title: string) =>

@@ -477,8 +477,18 @@ describe('P4-05 Company knowledge, reports and privacy', () => {
       f.co.id,
       confidential.id,
     );
+    // D3: the subject cannot erase their own case; the issuing manager (owner) can.
+    await expect(
+      cases.erase(
+        member.actor,
+        f.co.id,
+        f.co.id,
+        confidential.id,
+        currentCase.revision,
+      ),
+    ).rejects.toMatchObject({ status: 403 });
     const redacted = await cases.erase(
-      member.actor,
+      owner.actor,
       f.co.id,
       f.co.id,
       confidential.id,

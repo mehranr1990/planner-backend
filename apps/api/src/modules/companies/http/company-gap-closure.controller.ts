@@ -933,9 +933,14 @@ export class CompanyGapClosureController {
     q: z.infer<typeof c.CompanyGapPageQuerySchema>,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = c.CompanyAccessReviewPageSchema.strip().parse(
-      await this.governance.reviews(a, id, scopeId, q),
-    );
+    const page = await this.governance.reviews(a, id, scopeId, q);
+    // The display projection adds actorDisplayName to each strict item; strip it exactly as the POST does.
+    const result = c.CompanyAccessReviewPageSchema.strip().parse({
+      ...page,
+      items: page.items.map((r) =>
+        c.CompanyAccessReviewSchema.strip().parse(r),
+      ),
+    });
     if ('revision' in result && typeof result.revision === 'number')
       res.setHeader('ETag', revisionTag(result.revision));
     return result;

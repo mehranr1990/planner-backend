@@ -497,7 +497,13 @@ export class CompanyEmployeeFilesService {
       clearTimeout(timer);
     }
   }
-  /** Re-checks SELF/HR access and the exact file revision after opening bytes. */
+  /**
+   * Three distinct records, never a success claim before the checks pass:
+   * - `.download.attempt` (audit only): access verified, the scanner/READY check has not run yet;
+   * - `.download.refused` (audit only): opening or re-checking failed, nothing is handed to the caller;
+   * - `.download.authorized` (audit + employee-visible DOWNLOAD log): every check passed and the
+   *   stream is about to be returned. The server cannot know the bytes were delivered.
+   */
   async download(
     actor: RequestActor,
     id: string,
@@ -508,29 +514,50 @@ export class CompanyEmployeeFilesService {
       actor,
       id,
       id,
-      'company.employee.document.download',
+      'company.employee.document.download.attempt',
       documentId,
       async (s) => {
         if (!(await this.access(s, subjectAccessId)))
           throw new NotFoundException();
         const row = await this.document(s, subjectAccessId, documentId);
         await s.change();
-        await this.log(s, subjectAccessId, 'DOWNLOAD', documentId);
         return row.f;
       },
     );
-    const stream = await this.files.open(first);
+    let stream: Awaited<ReturnType<typeof this.files.open>> | undefined;
     try {
-      await this.op.read(actor, id, id, async (s) => {
-        if (!(await this.access(s, subjectAccessId)))
-          throw new NotFoundException();
-        const { f } = await this.document(s, subjectAccessId, documentId);
-        if (f.revision !== first.revision || f.status !== 'READY')
-          throw new NotFoundException();
-      });
+      stream = await this.files.open(first);
+      await this.op.write(
+        actor,
+        id,
+        id,
+        'company.employee.document.download.authorized',
+        documentId,
+        async (s) => {
+          if (!(await this.access(s, subjectAccessId)))
+            throw new NotFoundException();
+          const { f } = await this.document(s, subjectAccessId, documentId);
+          if (f.revision !== first.revision || f.status !== 'READY')
+            throw new NotFoundException();
+          await s.change();
+          await this.log(s, subjectAccessId, 'DOWNLOAD', documentId);
+        },
+      );
       return { stream, file: first };
     } catch (error) {
-      stream.destroy();
+      stream?.destroy();
+      await this.op
+        .write(
+          actor,
+          id,
+          id,
+          'company.employee.document.download.refused',
+          documentId,
+          async (s) => {
+            await s.change();
+          },
+        )
+        .catch(() => undefined);
       throw error;
     }
   }
@@ -578,6 +605,8 @@ export class CompanyEmployeeFilesService {
           if ((await this.access(s, subjectAccessId))?.kind !== 'HR')
             throw new ForbiddenException();
           const { d } = await this.document(s, subjectAccessId, documentId);
+          // D2: permanent removal is blocked by any active hold or outstanding preservation obligation.
+          await this.op.erasureAllowed(s.tx, id);
           await s.change();
           await s.tx.companyEmployeeDocument.update({
             where: { id: d.id },

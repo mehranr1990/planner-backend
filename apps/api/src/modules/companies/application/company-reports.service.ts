@@ -63,9 +63,14 @@ export class CompanyReportsService {
       ...q,
     };
   }
-  async operationsIn(s: StaffContext, q: Query) {
+  /**
+   * `heldGuard` keeps the retention-hold/obligation 409 for derived datasets that
+   * leave the report (export, KPI composition). The plain operations read is an
+   * aggregate of counts and capacity totals and stays available during a hold.
+   */
+  async operationsIn(s: StaffContext, q: Query, heldGuard = true) {
     this.op.manage(s);
-    await this.op.erasureAllowed(s.tx, s.spaceId);
+    if (heldGuard) await this.op.erasureAllowed(s.tx, s.spaceId);
     const live = await this.op.live(s),
       where = this.op.where(s);
     const profiles = bound(
@@ -246,7 +251,7 @@ export class CompanyReportsService {
   }
   operations(actor: RequestActor, id: string, scopeId: string, q: Query) {
     return this.read(actor, id, scopeId, true, async (s) => {
-      const view = await this.operationsIn(s, q);
+      const view = await this.operationsIn(s, q, false);
       await this.op.audit(s, scopeId, 'company.report.operations');
       return view;
     });
@@ -427,7 +432,8 @@ export class CompanyReportsService {
       },
     );
   }
-  async auditIn(s: StaffContext) {
+  /** `heldGuard` is true only for the AUDIT export; the audit read stays available during a hold. */
+  async auditIn(s: StaffContext, heldGuard = true) {
     this.op.manage(s);
     const where = this.op.where(s),
       ids = async (rows: Promise<{ id: string }[]>) =>
@@ -484,7 +490,7 @@ export class CompanyReportsService {
       });
     try {
       await this.knowledge.visibility(s, s.scopeId, true);
-      await this.op.erasureAllowed(s.tx, s.spaceId);
+      if (heldGuard) await this.op.erasureAllowed(s.tx, s.spaceId);
       const live = await this.op.live(s);
       groups.push(
         {
@@ -682,7 +688,7 @@ export class CompanyReportsService {
     q: z.infer<typeof c.CompanyAuditQuerySchema>,
   ) {
     return this.read(actor, id, scopeId, false, (s) =>
-      this.op.page(s, 'company.audit', q, () => this.auditIn(s), 10000),
+      this.op.page(s, 'company.audit', q, () => this.auditIn(s, false), 10000),
     );
   }
   async export(

@@ -1067,6 +1067,125 @@ describe('P4-GAP-CLOSURE authorization, state and evidence', () => {
       activationAuthorized: false,
     });
   });
+  it('lists existing access reviews over HTTP with stable cursor pages and Owner/Org Admin-only access', async () => {
+    const f = await fixture(),
+      reviewAdmin = await person(true);
+    await admit(f.id, reviewAdmin, 'ORG_ADMIN');
+    const ids: string[] = [];
+    for (const decision of ['RETAIN', 'RETAIN', 'RETAIN'] as const) {
+      const id = randomUUID();
+      ids.push(id);
+      await governance.review(
+        owner.actor,
+        f.id,
+        f.id,
+        { id, member: ref(f.subject), decision, reason: 'Quarterly review' },
+        randomUUID(),
+      );
+    }
+    const url = `/api/v1/companies/${f.id}/contexts/${f.id}/access-reviews`;
+    for (const who of [owner, reviewAdmin]) {
+      const first = await request(app.getHttpServer())
+        .get(url + '?limit=2')
+        .set('Cookie', who.cookie)
+        .expect(200);
+      expect(first.body.items).toHaveLength(2);
+      expect(first.body.nextCursor).toEqual(expect.any(String));
+      expect(first.body.items[0]).toMatchObject({
+        decision: 'RETAIN',
+        actorId: expect.any(String),
+        member: { accessId: f.subject.id },
+      });
+      expect(JSON.stringify(first.body)).not.toContain('Quarterly review');
+      const next = await request(app.getHttpServer())
+        .get(
+          url + '?limit=2&after=' + encodeURIComponent(first.body.nextCursor),
+        )
+        .set('Cookie', who.cookie)
+        .expect(200);
+      const seen = [...first.body.items, ...next.body.items].map(
+        (r: { id: string }) => r.id,
+      );
+      expect(next.body.nextCursor).toBeNull();
+      expect(new Set(seen).size).toBe(3);
+      expect([...seen].sort()).toEqual([...ids].sort());
+      const all = await request(app.getHttpServer())
+        .get(url + '?limit=50')
+        .set('Cookie', who.cookie)
+        .expect(200);
+      expect(all.body.items).toHaveLength(3);
+    }
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Cookie', member.cookie)
+      .expect((r) => expect([403, 404]).toContain(r.status));
+    await expect(
+      governance.reviews(outsider.actor, f.id, f.id, page),
+    ).rejects.toThrow();
+  });
+  it('D8: refuses a self access review, keeps self inspection, and lets another administrator review the first one', async () => {
+    const f = await fixture(),
+      body = (member: { id: string; generation: number }) => ({
+        id: randomUUID(),
+        member: ref(member),
+        decision: 'RETAIN' as const,
+        reason: 'Periodic access review',
+      });
+    // An administrator may inspect their own effective permissions and inventory row...
+    const inventory = await governance.inventory(admin.actor, f.id, f.id);
+    expect(
+      inventory.members.some((m) => m.member.accessId === f.reviewer.id),
+    ).toBe(true);
+    // ...but never certify their own access, even with a fresh idempotency key.
+    for (let i = 0; i < 2; i++)
+      await expect(
+        governance.review(
+          admin.actor,
+          f.id,
+          f.id,
+          body(f.reviewer),
+          randomUUID(),
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+    expect(
+      await client.companyAccessReview.count({
+        where: { spaceId: f.id, memberAccessId: f.reviewer.id },
+      }),
+    ).toBe(0);
+    // Reviewing another member still works.
+    expect(
+      await governance.review(
+        admin.actor,
+        f.id,
+        f.id,
+        body(f.subject),
+        randomUUID(),
+      ),
+    ).toMatchObject({ decision: 'RETAIN', member: { accessId: f.subject.id } });
+    // Another authorised reviewer can review the first administrator.
+    expect(
+      await governance.review(
+        second.actor,
+        f.id,
+        f.id,
+        body(f.reviewer),
+        randomUUID(),
+      ),
+    ).toMatchObject({
+      decision: 'RETAIN',
+      member: { accessId: f.reviewer.id },
+    });
+    // The second administrator is likewise refused on themself.
+    await expect(
+      governance.review(
+        second.actor,
+        f.id,
+        f.id,
+        body(f.alternate),
+        randomUUID(),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+  });
   it('returns inviter-safe details, rotates recipient proofs on resend and hides proof material on HTTP creation', async () => {
     const f = await fixture();
     const created = await request(app.getHttpServer())
