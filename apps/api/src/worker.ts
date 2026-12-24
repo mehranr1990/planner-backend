@@ -49,10 +49,12 @@ const app = await NestFactory.createApplicationContext(
 const worker = app.get(NotificationWorker);
 let closing = false;
 let operationsTimer: ReturnType<typeof setInterval> | undefined;
+let compactionTimer: ReturnType<typeof setInterval> | undefined;
 const close = async () => {
   if (closing) return;
   closing = true;
   if (operationsTimer) clearInterval(operationsTimer);
+  if (compactionTimer) clearInterval(compactionTimer);
   await worker.stop();
   await app.close();
 };
@@ -188,6 +190,27 @@ try {
   tick();
   operationsTimer = setInterval(tick, 30000);
   operationsTimer.unref();
+  if (config.SHARED_CONTROL_COMPACTION === 'on') {
+    // Single-flight; safe alongside other processes (idempotent, verified-before-delete). Off by default.
+    let compacting = false;
+    const compact = () => {
+      if (compacting || closing) return;
+      compacting = true;
+      void app
+        .get(SharedControl)
+        .compact()
+        .catch(() =>
+          process.stderr.write(
+            'Shared control compaction failed; run tooling/scripts/shared-control-compact.ts --verify.\n',
+          ),
+        )
+        .finally(() => {
+          compacting = false;
+        });
+    };
+    compactionTimer = setInterval(compact, 600000);
+    compactionTimer.unref();
+  }
   process.stdout.write('Planner notification worker ready\n');
 } catch {
   await close();
@@ -196,6 +219,7 @@ try {
 }
 import { VoiceCleanup } from './modules/capture/public/index.js';
 import { DeferredFileDeletion } from './platform/storage/public/index.js';
+import { SharedControl } from './platform/storage/shared-control.js';
 import { ConfigurationCore } from './platform/configuration/configuration-core.js';
 import { ConfigurationMaintenance } from './platform/configuration/maintenance.js';
 import { ConfigurationRuntime } from './platform/configuration/runtime.js';

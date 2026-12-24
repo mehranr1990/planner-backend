@@ -17,7 +17,7 @@ it('freezes the exact final Personal extensions while preserving security and de
   ) as Record<string, { previous: string[]; approved: string }>;
   const doc = createOpenApiDocument(),
     signatures = apiSignatures(doc);
-  expect(assertOpenApiContract(doc).operations).toBe(1597);
+  expect(assertOpenApiContract(doc).operations).toBe(1598);
   expect(Object.keys(changes)).toHaveLength(76);
   for (const [key, value] of Object.entries(changes)) {
     expect(key).not.toContain(' security');

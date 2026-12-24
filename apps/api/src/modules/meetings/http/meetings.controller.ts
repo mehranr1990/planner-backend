@@ -91,6 +91,10 @@ export class MeetingsController {
   ) {
     return this.meetings.list(a, q);
   }
+  @Get('restorable-admissions')
+  restorable(@CurrentActor() a: RequestActor, @Query(empty) _q: unknown) {
+    return this.meetings.restorableAdmissions(a);
+  }
   @Get('invitations')
   invitations(
     @CurrentActor() a: RequestActor,

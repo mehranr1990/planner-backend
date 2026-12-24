@@ -42,7 +42,7 @@ export class SocialLifecycle {
     return Boolean(result);
   }
   /**
-   * P6-06 (ADR 0066): the 30-day window only makes eligible Social content
+   * P6-06 (ADR 0066): the 7-day recovery window (ADR 0069) only makes eligible Social content
    * disposable. Expenses, settlements, Social audit, goal history and
    * Lost & Found evidence (including Group Activities') have no approved
    * disposal policy, so the purge fails closed: the job stays BLOCKED_POLICY,

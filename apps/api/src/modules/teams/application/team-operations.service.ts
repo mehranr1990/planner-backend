@@ -1698,39 +1698,33 @@ export class TeamOperationsService {
       .map((m) => ref(m.id, m.generation));
   }
   notifications(actor: RequestActor, id: string, q: Page) {
-    return this.op.write(
-      actor,
-      id,
-      'task.read',
-      [],
-      'team.notifications.read',
-      id,
-      async (s) => {
-        const me = this.me(s);
-        return this.op.page(s, 'team-notifications', q, async (after) =>
-          (
-            await s.tx.teamNotification.findMany({
-              where: {
-                ...this.op.scope(s),
-                recipientAccessId: me.accessId,
-                recipientGeneration: me.generation,
-                ...(after ? { id: { gt: after } } : {}),
-              },
-              orderBy: { id: 'asc' },
-              take: q.limit + 1,
-            })
-          ).map((r) =>
-            c.TeamNotificationSchema.parse({
-              id: r.id,
-              kind: r.kind,
-              subjectId: r.subjectId,
-              createdAt: r.createdAt.toISOString(),
-              readAt: r.readAt?.toISOString() ?? null,
-            }),
-          ),
-        );
-      },
-    );
+    // P11: a listing never mutates, so it uses the read context (archived Teams stay readable); it had gone through the write
+    // path and answered 404 on an archived Team.
+    return this.op.read(actor, id, async (s) => {
+      const me = this.me(s);
+      return this.op.page(s, 'team-notifications', q, async (after) =>
+        (
+          await s.tx.teamNotification.findMany({
+            where: {
+              ...this.op.scope(s),
+              recipientAccessId: me.accessId,
+              recipientGeneration: me.generation,
+              ...(after ? { id: { gt: after } } : {}),
+            },
+            orderBy: { id: 'asc' },
+            take: q.limit + 1,
+          })
+        ).map((r) =>
+          c.TeamNotificationSchema.parse({
+            id: r.id,
+            kind: r.kind,
+            subjectId: r.subjectId,
+            createdAt: r.createdAt.toISOString(),
+            readAt: r.readAt?.toISOString() ?? null,
+          }),
+        ),
+      );
+    });
   }
   readNotification(actor: RequestActor, id: string, notificationId: string) {
     return this.op.write(

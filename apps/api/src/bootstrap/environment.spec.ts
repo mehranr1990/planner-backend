@@ -204,6 +204,8 @@ describe('configuration safety', () => {
     for (const override of [
       { PORT: '0' },
       { DB_HEALTH_TIMEOUT_MS: '10' },
+      { DB_POOL_MAX: '0' },
+      { DB_POOL_MAX: '51' },
       { DATABASE_URL: 'https://example.com/db' },
       { NODE_ENV: 'staging' },
     ]) {
@@ -262,5 +264,17 @@ describe('configuration safety', () => {
         TEST_DATABASE_URL: 'postgresql://localhost/mehran_test',
       }),
     ).toBe('postgresql://localhost/mehran_test');
+  });
+});
+
+describe('DB_POOL_MAX (P11)', () => {
+  const base = {
+    DATABASE_URL: 'postgresql://localhost/mehran_dev',
+    BETTER_AUTH_URL: 'http://localhost:3000',
+    BETTER_AUTH_SECRET: 'unit-test-only-secret-at-least-32-characters',
+  };
+  it('defaults to the measured pool size of 20 and accepts an explicit size', () => {
+    expect(parseEnvironment(base).DB_POOL_MAX).toBe(20);
+    expect(parseEnvironment({ ...base, DB_POOL_MAX: '8' }).DB_POOL_MAX).toBe(8);
   });
 });

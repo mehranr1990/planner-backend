@@ -39,7 +39,7 @@ export type TimeWrite = Pick<
   | 'note'
   | 'timezone'
   | 'recordedAt'
->;
+> & { clientOperationId?: string | undefined };
 export interface FocusTransaction {
   clock(): Promise<Date>;
   timezone(): Promise<string>;
@@ -64,6 +64,10 @@ export interface FocusTransaction {
     id: string,
     q: PageQuery,
   ): Promise<{ items: c.TimeEntry[]; nextCursor: string | null }>;
+  /** Serialises submissions of one client operation id within the transaction. */
+  lockOperation(clientOperationId: string): Promise<void>;
+  /** Current revision of the entry first created with this id (any state, including VOID), or null. */
+  entryByOperation(clientOperationId: string): Promise<c.TimeEntry | null>;
   appendEntry(data: TimeWrite, before?: c.TimeEntry): Promise<c.TimeEntry>;
   task(id: string): Promise<PlanningTaskSnapshot>;
   reserved(): Promise<c.FocusRevision | null>;

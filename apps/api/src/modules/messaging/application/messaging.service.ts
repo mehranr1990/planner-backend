@@ -496,6 +496,21 @@ export class MessagingService {
     }
     return result;
   }
+  /** The block state of this direct conversation's pair (null for non-direct / not yet invited). */
+  async dmPair(s: Operation) {
+    if (s.conv.kind !== 'DM') return null;
+    const invitation = await s.tx.conversationInvitation.findFirst({
+      where: { conversationId: s.conv.id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    if (!invitation) return null;
+    const [a, b] = await Promise.all(
+      [s.conv.createdByActorId, invitation.recipientActorId].map((id) =>
+        this.authority.user(s.tx, s.conv.spaceId, id),
+      ),
+    );
+    return this.contacts.pair(s.tx, a!, b!, s.locked);
+  }
   async dmContact(s: Operation, at?: Date) {
     if (s.conv.kind !== 'DM') return true;
     const invitation = await s.tx.conversationInvitation.findFirst({

@@ -1021,7 +1021,43 @@ export class SocialExpensesService {
           for (const r of rows)
             if (!names.has(r.userId))
               names.set(r.userId, await this.rt.displayName(tx, r.userId));
+        // P11B: "me" only. The counterparties the caller currently owes (min rule, pending
+        // settlements counted), so a plain member can pick a valid payee without the
+        // aggregate balance permission. Never other people's balances.
+        const payees: z.infer<typeof c.SocialSettlementPayeeSchema>[] = [];
+        if (!all) {
+          const open = await this.open(tx, this.where(l));
+          for (const mine of open) {
+            if (mine.userId !== actor.userId || mine.netMinor >= 0n) continue;
+            const others = open
+              .filter((o) => oppositeSide(mine, o))
+              .filter((o) => l.activityId || l.actors.get(o.userId))
+              .sort((a, b) => (a.userId < b.userId ? -1 : 1));
+            for (const o of others) {
+              const room = await this.settlementRoom(
+                tx,
+                l,
+                actor.userId,
+                o.userId,
+                mine.currency,
+                undefined,
+                false,
+              );
+              if (room <= 0n || payees.length >= 100) continue;
+              payees.push({
+                payeeActorId: l.activityId
+                  ? null
+                  : (l.actors.get(o.userId) ?? null),
+                payeeUserId: l.activityId ? o.userId : null,
+                displayName: await this.rt.displayName(tx, o.userId),
+                currency: mine.currency,
+                amountMinor: room.toString(),
+              });
+            }
+          }
+        }
         return c.SocialBalanceListSchema.parse({
+          ...(all ? {} : { payees }),
           items: rows.map((r) => ({
             userId: r.userId,
             actorId: l.actors.get(r.userId) ?? null,
@@ -1063,6 +1099,56 @@ export class SocialExpensesService {
       createdAt: r.createdAt.toISOString(),
       decidedAt: iso(r.decidedAt),
     });
+  }
+  /**
+   * P11 over-settlement guard. Social balances are net per person, so the most one debtor can
+   * pay one creditor is min(what the payer still owes, what the payee is still owed), where
+   * "still" means confirmed balances minus RECORDED (pending) settlements: the payer's
+   * pending payments reduce what they owe and pending payments to the payee reduce what they
+   * are owed. DISPUTED and CANCELED records do not count. Serialised per ledger scope.
+   */
+  private async settlementRoom(
+    tx: Tx,
+    l: Ledger,
+    payerUserId: string,
+    payeeUserId: string,
+    currency: string,
+    excludeId?: string,
+    lock = true,
+  ) {
+    const where = this.where(l);
+    const scope = l.activityId
+      ? 'activity:' + l.activityId
+      : 'group:' + l.groupId;
+    if (lock)
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'social-settlement:' + scope},0))::text`;
+    const open = await this.open(tx, where);
+    const mine = open.find(
+      (r) => r.userId === payerUserId && r.currency === currency,
+    );
+    const theirs = open.find(
+      (r) => r.userId === payeeUserId && r.currency === currency,
+    );
+    const pending = await tx.socialSettlement.findMany({
+      where: {
+        ...where,
+        state: 'RECORDED',
+        currency,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { payerUserId: true, payeeUserId: true, amountMinor: true },
+    });
+    let paying = 0n,
+      receiving = 0n;
+    for (const p of pending) {
+      if (p.payerUserId === payerUserId) paying += p.amountMinor;
+      if (p.payeeUserId === payeeUserId) receiving += p.amountMinor;
+    }
+    const owed = mine && mine.netMinor < 0n ? -mine.netMinor - paying : 0n;
+    const due =
+      theirs && theirs.netMinor > 0n ? theirs.netMinor - receiving : 0n;
+    const room = owed < due ? owed : due;
+    return room < 0n ? 0n : room;
   }
   /** Recorded by the payer; becomes balance-effective only on counterparty confirmation. */
   async settle(
@@ -1130,6 +1216,19 @@ export class SocialExpensesService {
             )
               throw new UnprocessableEntityException({
                 code: 'PARTICIPANT_INELIGIBLE',
+              });
+            if (
+              BigInt(body.amountMinor) >
+              (await this.settlementRoom(
+                tx,
+                l,
+                actor.userId,
+                payeeUserId,
+                body.currency,
+              ))
+            )
+              throw new UnprocessableEntityException({
+                code: 'SETTLEMENT_EXCEEDS_BALANCE',
               });
             const row = await tx.socialSettlement.create({
               data: {
@@ -1252,6 +1351,25 @@ export class SocialExpensesService {
               });
             if (action === 'confirm' && !(await l.parties()).has(actor.userId))
               throw new ConflictException({ code: 'PARTICIPANT_INELIGIBLE' });
+            // A disputed record stopped counting; confirming it later must not overshoot.
+            if (
+              action === 'confirm' &&
+              row.state === 'DISPUTED' &&
+              row.payerUserId &&
+              row.payeeUserId &&
+              row.amountMinor >
+                (await this.settlementRoom(
+                  tx,
+                  l,
+                  row.payerUserId,
+                  row.payeeUserId,
+                  row.currency,
+                  row.id,
+                ))
+            )
+              throw new UnprocessableEntityException({
+                code: 'SETTLEMENT_EXCEEDS_BALANCE',
+              });
             const changed = await tx.socialSettlement.update({
               where: { id: settlementId },
               data: {

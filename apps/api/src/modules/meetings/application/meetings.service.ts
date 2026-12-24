@@ -379,6 +379,97 @@ export class MeetingsService {
   get(actor: RequestActor, id: string) {
     return this.op.operation(actor, id, 'meeting.read', (s) => this.view(s));
   }
+  /**
+   * The exact preconditions restore-admission itself checks for the caller's own member row (shared with
+   * restorableAdmissions so the two can never drift). Throws 404 when the caller cannot restore this meeting.
+   */
+  private async restoreTarget(s: Op) {
+    s.proof = await this.op.proof(s);
+    const p = s.proof;
+    const old = await s.tx.meetingMember.findUnique({
+      where: {
+        meetingId_actorId: { meetingId: s.meeting.id, actorId: p.actorId },
+      },
+    });
+    if (
+      !old ||
+      old.state !== 'ACTIVE' ||
+      !['ACCEPTED', 'TENTATIVE'].includes(old.rsvp) ||
+      old.sourceAccessId !== p.accessId ||
+      old.sourceGeneration !== p.generation
+    )
+      throw new NotFoundException();
+    return { p, old };
+  }
+  /**
+   * P11: the caller's own meetings whose source was archived/restored so that restore-admission is currently
+   * required. Read-only; at most 100 items; scans at most 1000 of the caller's ACTIVE member rows.
+   */
+  async restorableAdmissions(actor: RequestActor) {
+    const actors = await this.op.authority.actors(actor),
+      items: z.infer<typeof c.MeetingRestorableAdmissionSchema>[] = [];
+    let after: string | undefined,
+      scanned = 0;
+    while (items.length < 100 && scanned < 1000) {
+      const rows = await this.op.db.client.meetingMember.findMany({
+        where: {
+          actorId: { in: actors },
+          state: 'ACTIVE',
+          rsvp: { in: ['ACCEPTED', 'TENTATIVE'] },
+          ...(after ? { meetingId: { gt: after } } : {}),
+        },
+        orderBy: { meetingId: 'asc' },
+        take: 200,
+        select: { meetingId: true, scopeId: true, restoreGeneration: true },
+      });
+      if (!rows.length) break;
+      after = rows.at(-1)!.meetingId;
+      scanned += rows.length;
+      const current = new Map(
+        (
+          await this.op.db.client.accessScope.findMany({
+            where: { id: { in: [...new Set(rows.map((r) => r.scopeId))] } },
+            select: { id: true, restoreGeneration: true },
+          })
+        ).map((r) => [r.id, r.restoreGeneration]),
+      );
+      for (const row of rows) {
+        if (items.length >= 100) break;
+        // Cheap pre-filter only; the authoritative decision is re-made below under the source fence.
+        if (current.get(row.scopeId) === row.restoreGeneration) continue;
+        try {
+          const item = await this.op.operation(
+            actor,
+            row.meetingId,
+            'meeting.read',
+            async (s) => {
+              const { p, old } = await this.restoreTarget(s);
+              if (old.restoreGeneration === p.restoreGeneration) return null;
+              const meeting = await s.tx.meeting.findUniqueOrThrow({
+                where: { id: s.meeting.id },
+                select: { event: { select: { title: true } } },
+              });
+              return c.MeetingRestorableAdmissionSchema.parse({
+                meetingId: s.meeting.id,
+                // The caller's source proof is valid (restoreTarget) and they hold an admitted member row.
+                title: meeting.event.title,
+                sourceKind: s.kind,
+                sourceId: s.kind === 'INDEPENDENT' ? null : s.scopeId,
+                memberRevision: old.revision,
+              });
+            },
+            [],
+            true,
+          );
+          if (item) items.push(item);
+        } catch (error) {
+          if (!meetingUnavailable(error)) throw error;
+        }
+      }
+      if (rows.length < 200) break;
+    }
+    return c.MeetingRestorableAdmissionListSchema.parse({ items });
+  }
   restoreAdmission(
     actor: RequestActor,
     id: string,
@@ -390,19 +481,7 @@ export class MeetingsService {
       id,
       'meeting.admission.restore',
       async (s) => {
-        s.proof = await this.op.proof(s);
-        const p = s.proof;
-        const old = await s.tx.meetingMember.findUnique({
-          where: { meetingId_actorId: { meetingId: id, actorId: p.actorId } },
-        });
-        if (
-          !old ||
-          old.state !== 'ACTIVE' ||
-          !['ACCEPTED', 'TENTATIVE'].includes(old.rsvp) ||
-          old.sourceAccessId !== p.accessId ||
-          old.sourceGeneration !== p.generation
-        )
-          throw new NotFoundException();
+        const { p, old } = await this.restoreTarget(s);
         await this.op.once(
           s,
           key,

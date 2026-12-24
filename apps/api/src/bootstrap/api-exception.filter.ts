@@ -3,7 +3,10 @@ import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 import type { ApiError, ErrorCode } from '@mehran/api-contracts';
 import type { ContextRequest } from './request-context.js';
-import { persistenceStatus } from '../platform/database/persistence-error.js';
+import {
+  overloadReason,
+  persistenceStatus,
+} from '../platform/database/persistence-error.js';
 import { RateLimitException, rateLimitHeaders } from './rate-limit.js';
 import { AccountSuspendedException } from '../platform/auth/account-suspended.exception.js';
 
@@ -101,8 +104,48 @@ const forbiddenReasons = new Set([
 const publicReasons: Partial<Record<number, Set<string>>> = {
   403: forbiddenReasons,
   409: projectConflictReasons,
-  422: new Set(['LEDGER_CURRENCY_MISMATCH']),
+  // P11: SETTLEMENT_EXCEEDS_BALANCE = a new Social settlement above what is still owed; fixed code only.
+  // P11B: PARTICIPANT_INELIGIBLE is public at 422 only (the settlement debtor-to-creditor / ledger-party rule); its 409 uses stay private.
+  422: new Set([
+    'LEDGER_CURRENCY_MISMATCH',
+    'SETTLEMENT_EXCEEDS_BALANCE',
+    'PARTICIPANT_INELIGIBLE',
+  ]),
 };
+
+/**
+ * P11 diagnosis of unexplained 500s: log only the error class and fixed-shape codes (Prisma Pxxxx, SQLSTATE, Node errno), never the
+ * message, meta or any value, so a 5xx is attributable without leaking data.
+ */
+function diagnosticFields(exception: unknown): Record<string, string> {
+  const fields: Record<string, string> = {};
+  const code = (value: unknown): string | undefined =>
+    typeof value === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(value)
+      ? value
+      : undefined;
+  const describe = (prefix: string, value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return;
+    const name = (value as { constructor?: { name?: unknown } }).constructor
+      ?.name;
+    if (typeof name === 'string' && /^[A-Za-z0-9_]{1,60}$/.test(name))
+      fields[prefix + 'Class'] = name;
+    const c = code((value as { code?: unknown }).code);
+    if (c) fields[prefix + 'Code'] = c;
+  };
+  describe('error', exception);
+  const reason =
+    overloadReason(exception) ??
+    (exception instanceof Error ? overloadReason(exception.cause) : undefined);
+  if (reason) fields.errorReason = reason;
+  // Prisma carries the database SQLSTATE (5 chars, e.g. 57014 statement timeout) in meta.code.
+  const meta = (exception as { meta?: { code?: unknown } } | null)?.meta;
+  const dbCode =
+    typeof meta === 'object' && meta !== null ? meta.code : undefined;
+  if (typeof dbCode === 'string' && /^[0-9A-Z]{5}$/.test(dbCode))
+    fields.dbCode = dbCode;
+  if (exception instanceof Error) describe('cause', exception.cause);
+  return fields;
+}
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -191,7 +234,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
       }
     }
     if (status >= 500)
-      request.log?.error({ statusCode: status }, 'Request failed');
+      request.log?.error(
+        { statusCode: status, ...diagnosticFields(exception) },
+        'Request failed',
+      );
     response.status(status).json(body);
   }
 }

@@ -57,7 +57,8 @@ export class TeamPlanningService {
       })),
       work,
       undefined,
-      [{ ...request(id, 'work.manage') }],
+      // Not requested for read-only calls: ARCHIVED Teams reject it with NotFound.
+      read ? [] : [{ ...request(id, 'work.manage') }],
     );
   }
   private async effect(

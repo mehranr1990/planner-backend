@@ -4,6 +4,7 @@ import { CursorQuerySchema } from './foundation.js';
 import { CalendarZoneSchema } from './calendar.js';
 import { PlanningDateSchema } from './planning.js';
 const ManualInstant = z.iso.datetime().refine((v) => !/[.]\d{4,}Z$/.test(v));
+export const ClientOperationId = z.string().regex(/^[A-Za-z0-9._:-]{8,128}$/);
 const Revision = z.number().int().min(1).max(2147483646),
   Ms = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const PomodoroSchema = z.strictObject({
@@ -170,6 +171,8 @@ export const TimeCreateSchema = z
     endAt: ManualInstant,
     note: z.string().max(10000).nullable().default(null),
     timezone: CalendarZoneSchema.optional(),
+    // Optional durable client cycle/operation identity (P11). Stored once on the entry and enforced unique per owner scope.
+    clientOperationId: ClientOperationId.optional(),
     ...link,
   })
   .refine(validLink)

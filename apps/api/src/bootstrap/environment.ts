@@ -35,6 +35,8 @@ const EnvironmentSchema = z.object({
     .min(100)
     .max(10000)
     .default(2000),
+  /** Pooled DB connections per API/worker process. The default (20) was chosen from P11 load measurements (a page load fires ~25 parallel requests; with 5 connections 4 simultaneous page loads already hit pool timeouts, with 20 they do not). The API and the worker each hold one pool: keep (API + worker) below Postgres max_connections (default 100). */
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(20),
   BETTER_AUTH_SECRET: z
     .string()
     .min(32)
@@ -76,6 +78,8 @@ const EnvironmentSchema = z.object({
   PERSONAL_EVIDENCE_LEGACY_KEY: z.string().min(32).optional(),
   SHARED_CONTROL_ROOT: z.string().min(1).optional(),
   SHARED_CONTROL_KEYS: z.string().min(1).optional(),
+  /** Worker-side Shared control compaction (default off; enabling is an operator decision, see P11 design). */
+  SHARED_CONTROL_COMPACTION: z.enum(['off', 'on']).default('off'),
   SHARED_CONTROL_ACTIVE_KEY_ID: z
     .string()
     .regex(/^[A-Za-z0-9._-]{1,40}$/)

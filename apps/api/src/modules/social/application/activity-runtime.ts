@@ -52,7 +52,7 @@ export class ActivityRuntime {
     return row;
   }
   /**
-   * ADR 0060 decision B: deleted Social content is recoverable for 30 days and
+   * ADR 0060 decision B: deleted Social content is recoverable for 7 days (ADR 0069; formerly 30 days under ADR 0060) and
    * then disposed in its own committed transaction, so a later failing request
    * cannot roll disposal back. Financial records, settlements, participants and
    * Social audit evidence are a separate, policy-gated retention class.

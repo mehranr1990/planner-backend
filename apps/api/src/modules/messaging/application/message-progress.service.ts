@@ -43,6 +43,8 @@ export class MessageProgressService {
         generation: m.generation,
         deliveredThrough: m.historyAfter,
         readThrough: m.historyAfter,
+        sharedDeliveredThrough: null as bigint | null,
+        sharedReadThrough: null as bigint | null,
         shareReceipts: false,
         receiptConsentAt: null,
         revision: 1,
@@ -91,6 +93,43 @@ export class MessageProgressService {
       resourceId: m.id,
     });
   }
+  /**
+   * Receipt facts that may be shown across a block (P11B, owner decision: do not falsify historical receipt facts).
+   * shared*Through are the watermarks as they stood while the pair was NOT blocked AND this member's own consent was
+   * valid (given after the pair's last restriction). They advance with every acknowledgement while unblocked and are
+   * FROZEN while a direct pair is blocked: the member's real watermark (own read state) may still advance, but nothing
+   * read or delivered after the block ever reaches the shared values. NULL = not recorded (rows acknowledged before
+   * this change, or consent not valid): while blocked such rows keep the conservative behaviour (suppressed);
+   * pre-block facts are never guessed. Group conversations always mirror the real watermarks (their pair rule is unchanged).
+   */
+  private async shared(
+    s: Op,
+    p: Awaited<ReturnType<MessageProgressService['current']>>,
+    deliveredThrough: bigint,
+    readThrough: bigint,
+  ) {
+    if (s.conv.kind !== 'DM')
+      return {
+        sharedDeliveredThrough: deliveredThrough,
+        sharedReadThrough: readThrough,
+      };
+    const pair = await this.base.dmPair(s);
+    if (pair?.blocked)
+      return {
+        sharedDeliveredThrough: p.sharedDeliveredThrough ?? null,
+        sharedReadThrough: p.sharedReadThrough ?? null,
+      };
+    const valid =
+      p.shareReceipts &&
+      !!p.receiptConsentAt &&
+      (!pair?.cutoff || p.receiptConsentAt > pair.cutoff);
+    return valid
+      ? {
+          sharedDeliveredThrough: deliveredThrough,
+          sharedReadThrough: readThrough,
+        }
+      : { sharedDeliveredThrough: null, sharedReadThrough: null };
+  }
   get(actor: RequestActor, id: string) {
     return this.base.operation(
       actor,
@@ -123,6 +162,7 @@ export class MessageProgressService {
               body.state === 'READ' && e.sequence > p.readThrough
                 ? e.sequence
                 : p.readThrough;
+          const shared = await this.shared(s, p, deliveredThrough, readThrough);
           await s.tx.messageProgress.upsert({
             where: {
               memberId_generation: { memberId: m.id, generation: m.generation },
@@ -131,11 +171,13 @@ export class MessageProgressService {
               ...p,
               deliveredThrough,
               readThrough,
+              ...shared,
               revision: p.revision + 1,
             },
             update: {
               deliveredThrough,
               readThrough,
+              ...shared,
               revision: { increment: 1 },
             },
           });
@@ -167,6 +209,14 @@ export class MessageProgressService {
             if (shareReceipts && !(await this.base.dmContact(s)))
               throw new ForbiddenException({ code: 'CONTACT_UNAVAILABLE' });
             messageVersion(expected, p.revision);
+            // Consent granted now (never while blocked: refused above) publishes the current facts; consent withdrawn
+            // forgets them.
+            const shared = shareReceipts
+              ? {
+                  sharedDeliveredThrough: p.deliveredThrough,
+                  sharedReadThrough: p.readThrough,
+                }
+              : { sharedDeliveredThrough: null, sharedReadThrough: null };
             await s.tx.messageProgress.upsert({
               where: {
                 memberId_generation: {
@@ -178,11 +228,13 @@ export class MessageProgressService {
                 ...p,
                 shareReceipts,
                 receiptConsentAt: shareReceipts ? s.now : null,
+                ...shared,
                 revision: p.revision + 1,
               },
               update: {
                 shareReceipts,
                 receiptConsentAt: shareReceipts ? s.now : null,
+                ...shared,
                 revision: { increment: 1 },
               },
             });
@@ -213,6 +265,7 @@ export class MessageProgressService {
           });
         let deliveredCount = 0,
           readCount = 0;
+        const dmPair = await this.base.dmPair(s);
         const members = await s.tx.conversationMember.findMany({
           where: {
             conversationId: id,
@@ -240,7 +293,26 @@ export class MessageProgressService {
               userId,
               s.locked,
             );
-            if (
+            // Facts the pair may see. Direct + blocked (P11B): only what both consented to BEFORE the block, taken from
+            // the frozen shared watermarks; reads/deliveries after the block are never counted, and legacy rows
+            // without shared values stay suppressed (not guessed). Everything else (unblocked, groups) is the
+            // previous rule: a block hides the pair and a past restriction needs fresh consent from both.
+            let deliveredThrough = p.deliveredThrough,
+              readThrough = p.readThrough;
+            if (dmPair?.blocked) {
+              if (
+                !pair.cutoff ||
+                !mine.receiptConsentAt ||
+                mine.receiptConsentAt > pair.cutoff ||
+                !p.receiptConsentAt ||
+                p.receiptConsentAt > pair.cutoff ||
+                p.sharedDeliveredThrough == null ||
+                p.sharedReadThrough == null
+              )
+                continue;
+              deliveredThrough = p.sharedDeliveredThrough;
+              readThrough = p.sharedReadThrough;
+            } else if (
               pair.blocked ||
               (pair.cutoff &&
                 (!mine.receiptConsentAt ||
@@ -259,8 +331,8 @@ export class MessageProgressService {
               'VISIBLE'
             )
               continue;
-            if (p.deliveredThrough >= e.sequence) deliveredCount++;
-            if (p.readThrough >= e.sequence) readCount++;
+            if (deliveredThrough >= e.sequence) deliveredCount++;
+            if (readThrough >= e.sequence) readCount++;
           } catch (error) {
             if (!(
               error instanceof NotFoundException ||

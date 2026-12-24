@@ -1,0 +1,36 @@
+{
+  "post /api/v1/time-entries request": {
+    "previous": [
+      "4fef378bcd320c6142f2f8bbeab22354ef0a2ca4e9ae6968208c5021541a6464"
+    ],
+    "approved": "4d18bb7ba8b09201b3d9fc38425a72a7574b011c2eed4a8625ad71dd63d17526"
+  },
+  "get /api/v1/social-groups/{id}/balances response 200": {
+    "previous": [
+      "81b4d106efd22f455bcf54f87fdcd5b4f334b37ab89d7fc25d324818dcaadfa2",
+      "0e9af724af399636b9238d8318d4842a21c240289f1473b67dd909df7cd0378d"
+    ],
+    "approved": "5a9021463f076cac0426cbeed9dc5245f3d1d57d955fb274b0ba9d5e8b976946"
+  },
+  "get /api/v1/social-groups/{id}/balances/me response 200": {
+    "previous": [
+      "81b4d106efd22f455bcf54f87fdcd5b4f334b37ab89d7fc25d324818dcaadfa2",
+      "0e9af724af399636b9238d8318d4842a21c240289f1473b67dd909df7cd0378d"
+    ],
+    "approved": "5a9021463f076cac0426cbeed9dc5245f3d1d57d955fb274b0ba9d5e8b976946"
+  },
+  "get /api/v1/social-activities/{id}/balances response 200": {
+    "previous": [
+      "81b4d106efd22f455bcf54f87fdcd5b4f334b37ab89d7fc25d324818dcaadfa2",
+      "0e9af724af399636b9238d8318d4842a21c240289f1473b67dd909df7cd0378d"
+    ],
+    "approved": "5a9021463f076cac0426cbeed9dc5245f3d1d57d955fb274b0ba9d5e8b976946"
+  },
+  "get /api/v1/social-activities/{id}/balances/me response 200": {
+    "previous": [
+      "81b4d106efd22f455bcf54f87fdcd5b4f334b37ab89d7fc25d324818dcaadfa2",
+      "0e9af724af399636b9238d8318d4842a21c240289f1473b67dd909df7cd0378d"
+    ],
+    "approved": "5a9021463f076cac0426cbeed9dc5245f3d1d57d955fb274b0ba9d5e8b976946"
+  }
+}

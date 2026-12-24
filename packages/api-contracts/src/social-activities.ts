@@ -466,8 +466,22 @@ export const SocialBalanceSchema = z.strictObject({
   owedMinor: MinorOrZero,
   receivableMinor: MinorOrZero,
 });
+/**
+ * A person the caller currently owes in this ledger and may settle with: the exact payee
+ * reference the settlement create body needs (payeeActorId for Groups, payeeUserId for
+ * Activities), a display name, and the most the caller can still record to them.
+ */
+export const SocialSettlementPayeeSchema = z.strictObject({
+  payeeActorId: id.nullable(),
+  payeeUserId: id.nullable(),
+  displayName: z.string().max(200).nullable(),
+  currency: z.string(),
+  amountMinor: Minor,
+});
 export const SocialBalanceListSchema = z.strictObject({
   items: z.array(SocialBalanceSchema).max(10000),
+  /** Only on the caller's own balances read: whom they owe and how much (max 100). */
+  payees: z.array(SocialSettlementPayeeSchema).max(100).optional(),
 });
 export const SocialSettlementCreateSchema = z
   .strictObject({

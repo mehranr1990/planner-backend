@@ -374,6 +374,8 @@ describe('scoped persistence and API conventions', () => {
       '202612210136_social_ledger_currency',
       '202612210137_file_delete_undo',
       '202612210138_social_read_indexes',
+      '202612240139_focus_client_operation_id',
+      '202612240140_message_progress_shared_receipts',
     ]);
     for (const sql of [
       '',

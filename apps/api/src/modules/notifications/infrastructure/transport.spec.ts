@@ -15,7 +15,7 @@ import { createECDH, randomUUID } from 'node:crypto';
 import webpush from 'web-push';
 import nodemailer from 'nodemailer';
 import { parseEnvironment } from '../../../bootstrap/environment.js';
-import { ChannelTransport, publicAddress } from './transport.js';
+import { ChannelTransport, publicAddress, safeEndpoint } from './transport.js';
 const config = () => {
   const key = createECDH('prime256v1');
   key.generateKeys();
@@ -188,4 +188,36 @@ describe('P1-10 configured external adapters without live provider calls', () =>
       expect(JSON.stringify(result)).not.toContain('private-marker');
     },
   );
+});
+
+describe('push endpoint allow-list (P11 round 2)', () => {
+  it.each([
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://fcm.googleapis.com/wp/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/abc',
+    'https://wns2-am3p.notify.windows.com/w/?token=abc',
+  ])('accepts verified provider endpoint %s', (value) =>
+    expect(safeEndpoint(value)?.host).toBe(new URL(value).hostname),
+  );
+  it.each([
+    'https://jmt17.google.com/fcm/send/abc',
+    'https://evil-fcm.googleapis.com.attacker.test/x',
+    'https://fcm.googleapis.com.attacker.test/x',
+    'https://evil-fcm.googleapis.com/x',
+    'https://updates.push.services.mozilla.com.attacker.test/x',
+    'https://evil.push.services.mozilla.com/x',
+    'https://notify.windows.com/x',
+    'https://a.b.notify.windows.com/x',
+    'https://x.notify.windows.com.attacker.test/x',
+    'https://fcm.googleapis.com@attacker.test/x',
+    'https://attacker.test@fcm.googleapis.com/x',
+    'https://user:pw@fcm.googleapis.com/x',
+    'https://fcm.googleapis.com:444/x',
+    'http://wns2-am3p.notify.windows.com/x',
+    'https://142.250.0.1/x',
+    'https://[::1]/x',
+    'https://[2001:db8::1]/x',
+    'not a url',
+  ])('rejects %s', (value) => expect(safeEndpoint(value)).toBeNull());
 });

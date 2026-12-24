@@ -25,7 +25,7 @@ const unconfirmed = () =>
   new ConflictException({ code: 'OUTSTANDING_BALANCE_CONFIRMATION_REQUIRED' });
 /**
  * P6-06 (ADR 0066): Group departure with open balances, Owner deletion into the
- * shared 30-day recovery lifecycle, and Owner-only recovery. Confirmations are
+ * shared 7-day recovery lifecycle (ADR 0069), and Owner-only recovery. Confirmations are
  * re-derived under the custody lock, so a changed balance cannot be bypassed.
  * No debt blocking, collection, money movement or Personal Finance posting.
  */

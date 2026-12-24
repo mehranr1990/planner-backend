@@ -10,6 +10,7 @@ import { expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
 import { ApiErrorSchema } from '@mehran/api-contracts';
+import { Prisma } from '../generated/prisma/client.js';
 import { ApiExceptionFilter } from './api-exception.filter.js';
 import type { ContextRequest } from './request-context.js';
 import { RateLimitException } from './rate-limit.js';
@@ -348,6 +349,23 @@ it('exposes the reviewed ledger currency reasons only on their own status and wi
     { path: '', code: 'LEDGER_CURRENCY_LOCKED' },
   ]);
   expect(JSON.stringify([mismatch.body, locked.body])).not.toMatch(/private/);
+  expect(
+    reply(
+      new UnprocessableEntityException({ code: 'SETTLEMENT_EXCEEDS_BALANCE' }),
+    ).body.error.details,
+  ).toEqual([{ path: '', code: 'SETTLEMENT_EXCEEDS_BALANCE' }]);
+  expect(
+    reply(new ConflictException({ code: 'SETTLEMENT_EXCEEDS_BALANCE' })).body
+      .error.details,
+  ).toBeUndefined();
+  expect(
+    reply(new UnprocessableEntityException({ code: 'PARTICIPANT_INELIGIBLE' }))
+      .body.error.details,
+  ).toEqual([{ path: '', code: 'PARTICIPANT_INELIGIBLE' }]);
+  expect(
+    reply(new ConflictException({ code: 'PARTICIPANT_INELIGIBLE' })).body.error
+      .details,
+  ).toBeUndefined();
   const pending = reply(
     new ConflictException({ code: 'INVITATION_ALREADY_PENDING' }),
   );
@@ -366,4 +384,104 @@ it('exposes the reviewed ledger currency reasons only on their own status and wi
     new ForbiddenException({ code: 'LEDGER_CURRENCY_LOCKED' }),
   ])
     expect(reply(exception).body.error.details).toBeUndefined();
+});
+
+it('logs only the error class and fixed-shape codes for a 5xx, never the message', () => {
+  const error = vi.fn();
+  const json = vi.fn();
+  const status = vi.fn().mockReturnThis();
+  const cause = Object.assign(new Error('secret value 42'), { code: '57014' });
+  const exception = Object.assign(
+    new Error('private SQL secret@example.test'),
+    {
+      code: 'P2099',
+      cause,
+    },
+  );
+  new ApiExceptionFilter().reply(
+    exception,
+    { id: randomUUID(), log: { error } } as unknown as ContextRequest,
+    { status, json } as unknown as Response,
+  );
+  expect(status).toHaveBeenCalledWith(500);
+  expect(error).toHaveBeenCalledTimes(1);
+  const [fields] = error.mock.calls[0]!;
+  expect(fields).toEqual({
+    statusCode: 500,
+    errorClass: 'Error',
+    errorCode: 'P2099',
+    causeClass: 'Error',
+    causeCode: '57014',
+  });
+  expect(JSON.stringify(error.mock.calls)).not.toContain('secret');
+});
+
+it.each([
+  ['Query read timeout', 'PG_QUERY_READ_TIMEOUT'],
+  ['timeout exceeded when trying to connect', 'PG_POOL_ACQUIRE_TIMEOUT'],
+  ['Connection terminated unexpectedly', 'PG_CONNECTION_TERMINATED'],
+])(
+  'answers a pg overload error (%s) with 503 and logs only its fixed reason',
+  (message, reason) => {
+    const error = vi.fn();
+    const json = vi.fn();
+    const status = vi.fn().mockReturnThis();
+    new ApiExceptionFilter().reply(
+      new Error(message),
+      { id: randomUUID(), log: { error } } as unknown as ContextRequest,
+      { status, json } as unknown as Response,
+    );
+    expect(status).toHaveBeenCalledWith(503);
+    expect(error.mock.calls[0]![0]).toMatchObject({
+      statusCode: 503,
+      errorReason: reason,
+    });
+  },
+);
+
+it('keeps an unrelated plain Error at 500 and never echoes its message', () => {
+  const json = vi.fn();
+  const status = vi.fn().mockReturnThis();
+  new ApiExceptionFilter().reply(
+    new Error('Query read timeout (custom wrapper)'),
+    { id: randomUUID() } as ContextRequest,
+    { status, json } as unknown as Response,
+  );
+  expect(status).toHaveBeenCalledWith(500);
+  expect(JSON.stringify(json.mock.calls)).not.toContain('wrapper');
+});
+
+it('answers Prisma P2039 and a wrapped pg overload with 503 and logs a SQLSTATE only in fixed shape', () => {
+  const run = (exception: unknown) => {
+    const error = vi.fn();
+    const json = vi.fn();
+    const status = vi.fn().mockReturnThis();
+    new ApiExceptionFilter().reply(
+      exception,
+      { id: randomUUID(), log: { error } } as unknown as ContextRequest,
+      { status, json } as unknown as Response,
+    );
+    return {
+      status,
+      fields: error.mock.calls[0]?.[0] as Record<string, string>,
+    };
+  };
+  const p2039 = new Prisma.PrismaClientKnownRequestError('private details', {
+    code: 'P2039',
+    clientVersion: 'test',
+    meta: { code: '57014', message: 'private' },
+  });
+  const first = run(p2039);
+  expect(first.status).toHaveBeenCalledWith(503);
+  expect(first.fields).toMatchObject({ errorCode: 'P2039', dbCode: '57014' });
+  expect(JSON.stringify(first.fields)).not.toContain('private');
+  const wrapped = run(
+    Object.assign(new Error('auth wrapper'), {
+      cause: new Error('Query read timeout'),
+    }),
+  );
+  expect(wrapped.status).toHaveBeenCalledWith(503);
+  expect(wrapped.fields).toMatchObject({
+    errorReason: 'PG_QUERY_READ_TIMEOUT',
+  });
 });

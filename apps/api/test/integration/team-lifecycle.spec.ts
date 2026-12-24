@@ -6,6 +6,7 @@ import {
 import { SharedLifecycleService } from '../../src/modules/spaces/public/index.js';
 import { SpacesService } from '../../src/modules/spaces/public/index.js';
 import { ProjectCleanupService } from '../../src/modules/projects/public/index.js';
+import { TeamOperationsService } from '../../src/modules/teams/application/team-operations.service.js';
 import {
   TeamCareService,
   TeamMeetingsService,
@@ -78,6 +79,7 @@ describe('P3-05 independent Team lifecycle, preservation and local performance',
     analytics: TeamAnalyticsService,
     projectCleanup: ProjectCleanupService,
     care: TeamCareService,
+    ops: TeamOperationsService,
     meetings: TeamMeetingsService,
     projects: ProjectsService;
   let reviewer: Person,
@@ -274,6 +276,7 @@ describe('P3-05 independent Team lifecycle, preservation and local performance',
     analytics = app.get(TeamAnalyticsService);
     projectCleanup = app.get(ProjectCleanupService);
     care = app.get(TeamCareService);
+    ops = app.get(TeamOperationsService);
     meetings = app.get(TeamMeetingsService);
     projects = app.get(ProjectsService);
     kernel = app.get(SharedKernel);
@@ -734,6 +737,17 @@ describe('P3-05 independent Team lifecycle, preservation and local performance',
     expect(
       (await work.sourceRead(member.actor, f.t.id, 'TASK', f.source.id)).id,
     ).toBe(f.source.id);
+    // Regression: a Member (no work.manage) must still read archived-Team tasks and plans.
+    expect(
+      (await work.sourceList(member.actor, f.t.id, 'TASK', { limit: 5 })).items,
+    ).toHaveLength(1);
+    expect((await work.plans(member.actor, f.t.id, page)).items).toHaveLength(
+      1,
+    );
+    // P11: the Team notification inbox is a read; it must not 404 on an archived Team.
+    await expect(
+      ops.notifications(member.actor, f.t.id, page),
+    ).resolves.toHaveProperty('items');
     expect(
       (await care.read(viewer.actor, f.t.id, f.record.id)).evidence,
     ).toContain('Confidential');

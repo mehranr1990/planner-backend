@@ -61,6 +61,34 @@ export class DmContacts {
     );
     return n;
   }
+  /** Pair-to-DM lookup: every direct conversation between the two users (either inviter), then forget the frozen receipt facts. */
+  private async voidFrozenReceipts(tx: Tx, a: string, b: string) {
+    const actors = await tx.sharedActor.findMany({
+      where: { userId: { in: [a, b] } },
+      select: { id: true, userId: true },
+    });
+    const ids = (u: string) =>
+      actors.filter((x) => x.userId === u).map((x) => x.id);
+    const invitations = await tx.conversationInvitation.findMany({
+      where: {
+        Conversation: { kind: 'DM' },
+        OR: [
+          { inviterActorId: { in: ids(a) }, recipientActorId: { in: ids(b) } },
+          { inviterActorId: { in: ids(b) }, recipientActorId: { in: ids(a) } },
+        ],
+      },
+      select: { conversationId: true },
+    });
+    if (!invitations.length) return;
+    await tx.messageProgress.updateMany({
+      where: {
+        conversationId: {
+          in: [...new Set(invitations.map((i) => i.conversationId))],
+        },
+      },
+      data: { sharedDeliveredThrough: null, sharedReadThrough: null },
+    });
+  }
   async pair(tx: Tx, a: string, b: string, locked: string[]) {
     if (!locked.includes(a) || !locked.includes(b))
       throw new ConflictException({ code: 'CONTACT_FENCE_CHANGED' });
@@ -319,6 +347,10 @@ export class DmContacts {
               revision: { increment: 1 },
             },
           });
+          // P11B: the receipt facts frozen for the blocked period are void once the block ends; counts need fresh consent
+          // from both parties again (a later block must not revive them). Every direct conversation of the pair is
+          // voided, whichever path (messaging or Social contact) ended the block and whether or not it is known to it.
+          if (!active) await this.voidFrozenReceipts(tx, actor.userId, target);
           await tx.dmContactMutation.create({
             data: {
               id: intent.id,

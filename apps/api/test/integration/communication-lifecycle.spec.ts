@@ -779,8 +779,9 @@ describe('P5-06 privacy lifecycle and REST recovery', () => {
       randomUUID(),
       1,
     );
+    // P11B: the pre-block fact stays truthful while blocked (it was zeroed before).
     expect((await progress.summary(owner.actor, dm.id, m.id)).readCount).toBe(
-      0,
+      1,
     );
     await messages.contacts.set(
       alice.actor,
@@ -801,6 +802,281 @@ describe('P5-06 privacy lifecycle and REST recovery', () => {
       1,
     );
   });
+  // P11B: observable block behaviour (both directions, plus an unrelated participant of a group
+  // that both blocked parties belong to). Receipt counts across a direct block: facts recorded
+  // BEFORE the block (frozen shared watermarks) stay truthful; reads/deliveries AFTER the block
+  // are never exposed; the group rule is unchanged (a blocked pair's mutual facts stay hidden).
+  it.each([
+    ['B blocks A (recipient blocks sender)', 'alice'],
+    ['A blocks B (sender blocks recipient)', 'owner'],
+  ] as const)(
+    'pins block behaviour for a direct pair and an unrelated group participant: %s',
+    async (_label, blocker) => {
+      const who = blocker === 'alice' ? alice : owner;
+      const dm = await create('DM');
+      await accept(dm.id);
+      const g = await group();
+      const m = await send(dm.id);
+      const m2 = await send(dm.id, owner, 'Unread at block time');
+      const m3 = await send(dm.id, alice, 'From the other side');
+      const gm = await send(g.id, owner, 'Group before block');
+      await progress.acknowledge(
+        alice.actor,
+        dm.id,
+        { messageId: m.id, state: 'READ' },
+        randomUUID(),
+      );
+      for (const p of [owner, alice]) {
+        await progress.sharing(
+          p.actor,
+          dm.id,
+          true,
+          randomUUID(),
+          (await progress.get(p.actor, dm.id)).revision,
+        );
+        await progress.sharing(
+          p.actor,
+          g.id,
+          true,
+          randomUUID(),
+          (await progress.get(p.actor, g.id)).revision,
+        );
+      }
+      for (const p of [alice, bob])
+        await progress.acknowledge(
+          p.actor,
+          g.id,
+          { messageId: gm.id, state: 'READ' },
+          randomUUID(),
+        );
+      expect((await progress.summary(owner.actor, dm.id, m.id)).readCount).toBe(
+        1,
+      );
+      // bob never shares receipts, so only alice counts in the group before the block.
+      expect((await progress.summary(owner.actor, g.id, gm.id)).readCount).toBe(
+        1,
+      );
+      const b = await messages.contacts.set(
+        who.actor,
+        dm.id,
+        true,
+        randomUUID(),
+        1,
+      );
+      // Sends refused in both directions; history stays readable by both.
+      for (const p of [owner, alice]) {
+        await expect(send(dm.id, p)).rejects.toThrow();
+        const start = await media.recovery(p.actor, dm.id, page);
+        expect(start.items.map((v) => v.text)).toEqual([
+          'Private text',
+          'Unread at block time',
+          'From the other side',
+        ]);
+        await expect(
+          media.changes(p.actor, dm.id, {
+            ...page,
+            cursor: start.changeCursor,
+          }),
+        ).resolves.toMatchObject({ items: [] });
+        expect((await messages.get(p.actor, dm.id)).writable).toBe(false);
+      }
+      // Pre-block fact stays truthful (not zeroed).
+      expect(await progress.summary(owner.actor, dm.id, m.id)).toMatchObject({
+        readCount: 1,
+        deliveredCount: 1,
+      });
+      // Post-block reads by either party are recorded for their own state but never exposed across the block.
+      await progress.acknowledge(
+        alice.actor,
+        dm.id,
+        { messageId: m2.id, state: 'READ' },
+        randomUUID(),
+      );
+      await progress.acknowledge(
+        owner.actor,
+        dm.id,
+        { messageId: m3.id, state: 'READ' },
+        randomUUID(),
+      );
+      expect(await progress.get(alice.actor, dm.id)).toMatchObject({
+        readThrough: String(
+          (await db.messageEntry.findFirstOrThrow({ where: { id: m2.id } }))
+            .sequence,
+        ),
+      });
+      expect(await progress.summary(owner.actor, dm.id, m2.id)).toMatchObject({
+        readCount: 0,
+        deliveredCount: 0,
+      });
+      expect(await progress.summary(alice.actor, dm.id, m3.id)).toMatchObject({
+        readCount: 0,
+        deliveredCount: 0,
+      });
+      expect(await progress.summary(owner.actor, dm.id, m.id)).toMatchObject({
+        readCount: 1,
+        deliveredCount: 1,
+      });
+      // Group: membership governs access and sends; unrelated participant unaffected.
+      await expect(send(g.id, bob, 'Group after block')).resolves.toBeDefined();
+      await expect(
+        send(g.id, alice, 'Blocked pair in group'),
+      ).resolves.toBeDefined();
+      for (const p of [owner, alice, bob])
+        expect(
+          (await media.recovery(p.actor, g.id, page)).items.map((v) => v.text),
+        ).toContain('Group before block');
+      // CURRENT: the blocked pair's mutual receipt facts are hidden inside the group too.
+      expect((await progress.summary(owner.actor, g.id, gm.id)).readCount).toBe(
+        0,
+      );
+      await messages.contacts.set(
+        who.actor,
+        dm.id,
+        false,
+        randomUUID(),
+        b.revision,
+      );
+    },
+  );
+  it('keeps legacy rows (no shared watermarks) suppressed while blocked and voids frozen facts on unblock', async () => {
+    const dm = await create('DM');
+    await accept(dm.id);
+    const m = await send(dm.id);
+    await progress.acknowledge(
+      alice.actor,
+      dm.id,
+      { messageId: m.id, state: 'READ' },
+      randomUUID(),
+    );
+    await progress.sharing(owner.actor, dm.id, true, randomUUID(), 1);
+    await progress.sharing(alice.actor, dm.id, true, randomUUID(), 2);
+    // Simulate a row acknowledged before the migration: watermarks real, shared values NULL.
+    await db.messageProgress.updateMany({
+      where: { conversationId: dm.id },
+      data: { sharedDeliveredThrough: null, sharedReadThrough: null },
+    });
+    expect((await progress.summary(owner.actor, dm.id, m.id)).readCount).toBe(
+      1,
+    );
+    const b = await messages.contacts.set(
+      owner.actor,
+      dm.id,
+      true,
+      randomUUID(),
+      1,
+    );
+    // Legacy: conservative (suppressed), never guessed.
+    expect(await progress.summary(owner.actor, dm.id, m.id)).toMatchObject({
+      sharing: true,
+      readCount: 0,
+      deliveredCount: 0,
+    });
+    await messages.contacts.set(
+      owner.actor,
+      dm.id,
+      false,
+      randomUUID(),
+      b.revision,
+    );
+    // Unblock voids frozen facts and needs fresh consent from both (existing rule).
+    expect(
+      await db.messageProgress.count({
+        where: { conversationId: dm.id, NOT: { sharedReadThrough: null } },
+      }),
+    ).toBe(0);
+    expect((await progress.summary(owner.actor, dm.id, m.id)).readCount).toBe(
+      0,
+    );
+  });
+  // P11B: a Social-contact block has no source conversation; unblocking it must still void the frozen receipt facts of the
+  // pair's direct conversation, so a later re-block cannot revive pre-block facts without fresh consent from both.
+  it.each([
+    ['B blocks A', 'alice'],
+    ['A blocks B', 'owner'],
+  ] as const)(
+    'voids frozen receipt facts when a Social-contact unblock ends the block, then re-block (%s)',
+    async (_label, blocker) => {
+      const who = blocker === 'alice' ? alice : owner,
+        other = blocker === 'alice' ? owner : alice;
+      const social = (active: boolean, revision: number, id?: string) =>
+        id
+          ? messages.contacts.set(
+              who.actor,
+              id,
+              active,
+              randomUUID(),
+              revision,
+              true,
+            )
+          : messages.contacts.set(
+              who.actor,
+              other.actor.userId,
+              active,
+              randomUUID(),
+              revision,
+              false,
+              { target: other.actor.userId, validate: async () => undefined },
+            );
+      const dm = await create('DM');
+      await accept(dm.id);
+      const g = await group();
+      const m = await send(dm.id);
+      const gm = await send(g.id, owner, 'Group before block');
+      await progress.acknowledge(
+        alice.actor,
+        dm.id,
+        { messageId: m.id, state: 'READ' },
+        randomUUID(),
+      );
+      await progress.acknowledge(
+        bob.actor,
+        g.id,
+        { messageId: gm.id, state: 'READ' },
+        randomUUID(),
+      );
+      for (const [p, id] of [
+        [owner, dm.id],
+        [alice, dm.id],
+        [owner, g.id],
+        [bob, g.id],
+      ] as const)
+        await progress.sharing(
+          p.actor,
+          id,
+          true,
+          randomUUID(),
+          (await progress.get(p.actor, id)).revision,
+        );
+      const frozen = () =>
+        db.messageProgress.count({
+          where: { conversationId: dm.id, NOT: { sharedReadThrough: null } },
+        });
+      const read = async () =>
+        (await progress.summary(owner.actor, dm.id, m.id)).readCount;
+      const groupRead = async () =>
+        (await progress.summary(owner.actor, g.id, gm.id)).readCount;
+      expect(await read()).toBe(1);
+      expect(await groupRead()).toBe(1);
+      const b = await social(true, 1);
+      expect(b.id).toBeDefined();
+      expect(await read()).toBe(1); // pre-block fact, frozen
+      expect(await frozen()).toBeGreaterThan(0);
+      const u = await social(false, b.revision, b.id!);
+      expect(await frozen()).toBe(0); // voided although the block had no source conversation
+      expect(await read()).toBe(0);
+      const r = await social(true, u.revision);
+      expect(await read()).toBe(0); // re-block does not revive the old fact
+      await social(false, r.revision, r.id!);
+      expect(await read()).toBe(0);
+      // Group receipts are unaffected by any of this (unrelated participant stays counted).
+      expect(await groupRead()).toBe(1);
+      expect(
+        await db.messageProgress.count({
+          where: { conversationId: g.id, NOT: { sharedReadThrough: null } },
+        }),
+      ).toBeGreaterThan(0);
+    },
+  );
   it('deduplicates private block commands, checks revisions and cancels stale cursors', async () => {
     const dm = await create('DM'),
       key = randomUUID();
@@ -1804,6 +2080,121 @@ describe('P5-06 privacy lifecycle and REST recovery', () => {
     expect(
       (await media.recovery(viewer.actor, g.id, page)).items[0]!.text,
     ).toBe('Current public work history');
+  });
+  it('lists only the callers own restore-required meetings and lets restore-admission renew exactly those', async () => {
+    const team = await work('TEAM');
+    await join(team.id, alice, 'MEMBER', 'TEAM');
+    await join(team.id, bob, 'MEMBER', 'TEAM');
+    const spaceId = (
+        await db.accessScope.findUniqueOrThrow({ where: { id: team.id } })
+      ).spaceId,
+      actorId = async (who: Person) =>
+        (
+          await db.sharedActor.findFirstOrThrow({
+            where: { spaceId, userId: who.actor.userId },
+          })
+        ).id,
+      created = await app.get(MeetingsService).create(
+        owner.actor,
+        c.MeetingCreateSchema.parse({
+          id: randomUUID(),
+          kind: 'TEAM',
+          sourceId: team.id,
+          participantActorIds: [await actorId(alice), await actorId(bob)],
+          event: {
+            title: 'Restorable team meeting',
+            schedule: {
+              kind: 'ALL_DAY',
+              timezone: 'UTC',
+              startDate: '2026-12-01',
+              endDate: '2026-12-02',
+            },
+          },
+        }),
+        randomUUID(),
+      ),
+      http = app.getHttpServer(),
+      svc = app.get(MeetingsService),
+      alice$ = await cookie(alice),
+      listFor = async (who: Person) =>
+        (await svc.restorableAdmissions(who.actor)) as {
+          items: Record<string, unknown>[];
+        },
+      restore = (revision: number, key: string) =>
+        request(http)
+          .post('/api/v1/meetings/' + created.id + '/restore-admission')
+          .set('Cookie', alice$)
+          .set('Origin', origin)
+          .set('If-Match', '"' + revision + '"')
+          .set('Idempotency-Key', key);
+    await request(http)
+      .get('/api/v1/meetings/restorable-admissions')
+      .expect(401);
+    for (const who of [alice, bob]) {
+      const offer = (await svc.invitations(who.actor, page)).items.find(
+        (v) => v.meetingId === created.id,
+      )!;
+      await svc.rsvp(
+        who.actor,
+        offer.id,
+        offer.revision,
+        'ACCEPTED',
+        randomUUID(),
+      );
+    }
+    const readAlice = (path: string) =>
+      request(http).get(path).set('Cookie', alice$);
+    // Nothing is restorable before the source is archived and restored.
+    expect((await listFor(alice)).items).toEqual([]);
+    // Bob leaves the meeting before the source is restored: his row is not ACTIVE.
+    await svc.leave(
+      bob.actor,
+      created.id,
+      (await meetingMember(created.id, bob)).revision,
+      randomUUID(),
+    );
+    await db.accessScope.update({
+      where: { id: team.id },
+      data: { restoreGeneration: { increment: 1 } },
+    });
+    await readAlice('/api/v1/meetings/' + created.id).expect(404);
+    const mine = await meetingMember(created.id, alice);
+    const body = (
+      await readAlice('/api/v1/meetings/restorable-admissions').expect(200)
+    ).body as unknown;
+    expect(body).toEqual({
+      items: [
+        {
+          meetingId: created.id,
+          title: 'Restorable team meeting',
+          sourceKind: 'TEAM',
+          sourceId: team.id,
+          memberRevision: mine.revision,
+        },
+      ],
+    });
+    // Only the caller's own rows: the organizer sees exactly their own; Bob (left) and an outsider see nothing.
+    expect((await listFor(owner)).items.map((i) => i.meetingId)).toEqual([
+      created.id,
+    ]);
+    expect((await listFor(bob)).items).toEqual([]);
+    expect((await listFor(outsider)).items).toEqual([]);
+    await expect(
+      svc.restoreAdmission(bob.actor, created.id, 1, randomUUID()),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      svc.restoreAdmission(outsider.actor, created.id, 1, randomUUID()),
+    ).rejects.toMatchObject({ status: 404 });
+    // A stale revision is refused and changes nothing.
+    await restore(mine.revision + 5, randomUUID()).expect(409);
+    expect((await listFor(alice)).items).toHaveLength(1);
+    await restore(mine.revision, randomUUID()).expect(201);
+    expect((await listFor(alice)).items).toEqual([]);
+    await readAlice('/api/v1/meetings/' + created.id).expect(200);
+    // Repeating after success is refused (stale revision) and is safe.
+    await restore(mine.revision, randomUUID()).expect(409);
+    // Alice's restore does not renew anyone else's admission.
+    expect((await listFor(owner)).items).toHaveLength(1);
   });
   it('cancels an already prepared Push before dispatch when pair blocking commits', async () => {
     await db.messageActivity.updateMany({ data: { processed: true } });

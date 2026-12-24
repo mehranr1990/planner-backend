@@ -15,8 +15,8 @@ import {
 } from '../../../../packages/api-contracts/src/meetings-openapi.js';
 import { communicationLifecycleOperations } from '../../../../packages/api-contracts/src/communication-lifecycle-openapi.js';
 describe('P5-05 strict additive REST contracts', () => {
-  it('documents all 57 protected operations, binary transfers and explicit concurrency controls', () => {
-    expect(meetingOperations).toHaveLength(57);
+  it('documents all 58 protected operations, binary transfers and explicit concurrency controls', () => {
+    expect(meetingOperations).toHaveLength(58);
     const paths = meetingPaths();
     const actual: string[] = [];
     for (const controller of [

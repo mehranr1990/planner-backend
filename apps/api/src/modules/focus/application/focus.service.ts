@@ -434,7 +434,32 @@ export class FocusService {
     )
       invalid('INVALID_TIME_RANGE');
   }
-  createEntry(
+  async createEntry(
+    scope: AuthorizedSpace,
+    key: string | undefined,
+    input: c.TimeCreate,
+  ) {
+    const operation = input.clientOperationId;
+    this.key(key);
+    if (!operation) return this.createEntryOnce(scope, key, input);
+    // A known operation answers with the CURRENT stored entry (edited, or VOID when intentionally deleted); the posted
+    // values are never re-applied and nothing is created. This holds after the 24 h Idempotency-Key record is gone.
+    const known = await this.repo.run(scope, (tx) =>
+      tx.entryByOperation(operation),
+    );
+    if (known) return known;
+    try {
+      return await this.createEntryOnce(scope, key, input);
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code !== 'P2002') throw error;
+      const winner = await this.repo.run(scope, (tx) =>
+        tx.entryByOperation(operation),
+      );
+      if (winner) return winner;
+      throw error;
+    }
+  }
+  private createEntryOnce(
     scope: AuthorizedSpace,
     key: string | undefined,
     input: c.TimeCreate,
@@ -445,6 +470,11 @@ export class FocusService {
       this.key(key),
       input,
       async (tx) => {
+        if (input.clientOperationId) {
+          await tx.lockOperation(input.clientOperationId);
+          const raced = await tx.entryByOperation(input.clientOperationId);
+          if (raced) return raced;
+        }
         const now = await tx.clock();
         this.validateEntry(input.startAt, input.endAt, now);
         const row = await tx.appendEntry({
@@ -457,6 +487,9 @@ export class FocusService {
           note: input.note,
           timezone: input.timezone ?? (await tx.timezone()),
           recordedAt: now.toISOString(),
+          ...(input.clientOperationId
+            ? { clientOperationId: input.clientOperationId }
+            : {}),
           ...(await this.newLink(tx, input.taskId, input.taskRevision)),
         });
         await tx.audit('TIME_ENTRY_CREATE', row.id);

@@ -300,6 +300,22 @@ export class Store implements FocusTransaction {
     const page = cursorPage(this.scope, ctx, limit, rows);
     return { ...page, items: page.items.map(entryView) };
   }
+  async lockOperation(clientOperationId: string) {
+    const lock = createHash('sha256')
+      .update('focus.operation:' + this.scope.spaceId + ':' + clientOperationId)
+      .digest('hex')
+      .slice(0, 16);
+    await this.tx
+      .$queryRaw`SELECT pg_advisory_xact_lock(${BigInt.asIntN(64, BigInt('0x' + lock))})::text`;
+  }
+  async entryByOperation(clientOperationId: string) {
+    const origin = await this.tx.timeEntry.findFirst({
+      where: this.where({ clientOperationId }),
+      select: { logicalId: true },
+    });
+    if (!origin) return null;
+    return this.entry(origin.logicalId);
+  }
   async appendEntry(data: TimeWrite, before?: c.TimeEntry) {
     const id = randomUUID(),
       logicalId = before?.id ?? id;
@@ -317,11 +333,12 @@ export class Store implements FocusTransaction {
       ).count !== 1
     )
       throw new ConflictException();
-    const { recordedAt, startAt, endAt, ...rest } = data;
+    const { recordedAt, startAt, endAt, clientOperationId, ...rest } = data;
     return entryView(
       await this.tx.timeEntry.create({
         data: {
           ...rest,
+          clientOperationId: clientOperationId ?? null,
           id,
           logicalId,
           spaceId: this.scope.spaceId,

@@ -171,7 +171,7 @@ export function focusPaths(): Record<string, Record<string, unknown>> {
     etag: true,
     description:
       owner +
-      'Explicit MANUAL UTC interval with derived positive integer-millisecond duration, <=7 days, not future. Optional Task link needs revision. Saved timezone defaults from account. Overlaps are retained and explained by summary union/overlap totals.',
+      'Explicit MANUAL UTC interval with derived positive integer-millisecond duration, <=7 days, not future. Optional Task link needs revision. Saved timezone defaults from account. Optional clientOperationId (8-128 of A-Za-z0-9._:-) is a durable per-owner identity persisted on the entry and surviving edits, void and the 24 h Idempotency-Key window: a repeat returns the CURRENT stored entry (state VOID when intentionally deleted, never recreated) and never re-applies the posted values; concurrent identical submissions create exactly one entry. Overlaps are retained and explained by summary union/overlap totals.',
   });
   add('/time-entries', 'get', f.TimePageSchema, {
     query: f.TimeQuerySchema,

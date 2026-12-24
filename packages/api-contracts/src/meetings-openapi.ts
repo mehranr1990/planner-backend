@@ -47,6 +47,11 @@ export const meetingOperations: Operation[] = [
     query: c.MeetingPageQuerySchema,
   },
   {
+    path: '/meetings/restorable-admissions',
+    method: 'get',
+    output: c.MeetingRestorableAdmissionListSchema,
+  },
+  {
     path: '/meetings/invitations',
     method: 'get',
     output: c.MeetingInvitationPageSchema,

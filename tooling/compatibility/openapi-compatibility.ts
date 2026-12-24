@@ -297,6 +297,7 @@ export function assertApiCompatible(
           approvedP02Hash,
           approvedP03Hash,
           approvedP07Hash,
+          approvedP11Hash,
         ].reduce((value, approve) => approve(contract, value), hash) &&
       !(
         extension?.previous === hash &&
@@ -472,5 +473,18 @@ const p07Extensions = JSON.parse(
 ) as Record<string, { previous: string[]; approved: string }>;
 export function approvedP07Hash(contract: string, previous: string) {
   const change = p07Extensions[contract];
+  return change?.previous.includes(previous) ? change.approved : previous;
+}
+
+// P11 corrections (owner-approved 2026-12-24): optional `clientOperationId` on POST /time-entries (durable Focus duplicate
+// protection) and optional `payees` on the member-scoped Social balances read. Exact additive transitions only.
+const p11Extensions = JSON.parse(
+  fs.readFileSync(
+    new URL('./p11-api-extensions.json', import.meta.url),
+    'utf8',
+  ),
+) as Record<string, { previous: string[]; approved: string }>;
+export function approvedP11Hash(contract: string, previous: string) {
+  const change = p11Extensions[contract];
   return change?.previous.includes(previous) ? change.approved : previous;
 }

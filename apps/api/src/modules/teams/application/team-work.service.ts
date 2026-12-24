@@ -86,7 +86,9 @@ export class TeamWorkService {
       work,
       undefined,
       // Optional: a work manager may edit any task; everyone else only their own (see guardEdit).
-      [this.request(id, 'work.manage')],
+      // Read-only (archived-readable) calls never edit, and an ARCHIVED Team rejects this
+      // capability with NotFound, so it is requested only for non-read operations.
+      cap === 'task.read' ? [] : [this.request(id, 'work.manage')],
     );
   }
   /** Members edit only tasks they created or are assigned; work managers edit any. */

@@ -1166,6 +1166,363 @@ describe('P6-06 Social hardening: deletion, recovery, departure, erasure', () =>
         });
       });
   });
+  describe('P11 over-settlement: a new settlement may not exceed what is still owed', () => {
+    const EXCEEDS = 'SETTLEMENT_EXCEEDS_BALANCE';
+    type Kind = 'GROUP' | 'ACTIVITY';
+    // Alice +900 and Dave +400 (creditors); Bob -850 and Carol -450 (debtors).
+    async function ledger(kind: Kind) {
+      const ref: Ref =
+        kind === 'GROUP'
+          ? { kind, id: (await group(bob, carol, dave)).id }
+          : { kind, id: (await activity(null, 'Over-settlement trip')).id };
+      if (kind === 'ACTIVITY')
+        for (const who of [bob, carol, dave]) await attend(ref.id, who);
+      const book = async (
+        payer: Person,
+        amountMinor: string,
+        who: Person[],
+      ) => {
+        const e = await expenses.create(
+          bob.actor,
+          ref,
+          {
+            id: randomUUID(),
+            title: 'Over-settlement',
+            currency: 'USD',
+            amountMinor,
+            payerUserId: payer.actor.userId,
+            method: 'EQUAL' as const,
+            incurredOn: '2030-12-01',
+            shares: who.map((p) => ({ userId: p.actor.userId })),
+          },
+          key(),
+        );
+        await expenses.decide(
+          alice.actor,
+          ref,
+          e.id,
+          'approve',
+          {},
+          e.revision,
+          key(),
+        );
+      };
+      await book(alice, '900', [bob, carol]);
+      await book(dave, '400', [bob]);
+      return ref;
+    }
+    async function pay(
+      ref: Ref,
+      from: Person,
+      to: Person,
+      amountMinor: string,
+      idemKey = key(),
+      id = randomUUID(),
+    ) {
+      const target =
+        ref.kind === 'GROUP'
+          ? {
+              payeeActorId: (
+                await db.sharedActor.findFirstOrThrow({
+                  where: { spaceId: ref.id, userId: to.actor.userId },
+                })
+              ).id,
+            }
+          : { payeeUserId: to.actor.userId };
+      return expenses.settle(
+        from.actor,
+        ref,
+        { id, ...target, currency: 'USD', amountMinor, note: null },
+        idemKey,
+      );
+    }
+    const decide = (
+      ref: Ref,
+      who: Person,
+      s: { id: string; revision: number },
+      action: 'confirm' | 'dispute' | 'cancel',
+    ) =>
+      expenses.decideSettlement(
+        who.actor,
+        ref,
+        s.id,
+        action,
+        action === 'dispute' ? { note: 'not received' } : {},
+        s.revision,
+        key(),
+      );
+    const bobNet = async (ref: Ref) =>
+      (await expenses.balances(alice.actor, ref, true)).items.find(
+        (r) => r.userId === bob.actor.userId,
+      )!.netMinor;
+    for (const kind of ['GROUP', 'ACTIVITY'] as const) {
+      it(`${kind}: one request above the debtor's balance is refused; exact and partial are accepted`, async () => {
+        const ref = await ledger(kind);
+        await reason(pay(ref, bob, alice, '851'), EXCEEDS);
+        await status(pay(ref, bob, alice, '851'), 422);
+        await reason(pay(ref, bob, dave, '401'), EXCEEDS); // creditor is owed only 400
+        expect(await pay(ref, bob, dave, '400')).toMatchObject({
+          amountMinor: '400',
+        });
+        expect(await pay(ref, bob, alice, '100')).toMatchObject({
+          amountMinor: '100',
+        });
+        expect(await pay(ref, bob, alice, '350')).toMatchObject({
+          amountMinor: '350',
+        });
+        await reason(pay(ref, bob, alice, '1'), EXCEEDS); // Bob's 850 is fully pending
+        expect(
+          (await expenses.settlements(bob.actor, ref, page)).items,
+        ).toHaveLength(3);
+      });
+    }
+    for (const kind of ['GROUP', 'ACTIVITY'] as const)
+      it(`${kind}: a plain member discovers exactly whom they owe (P11B), with no one else's balance`, async () => {
+        const eve = await person('Eve');
+        const ref = await ledger(kind);
+        // The aggregate read stays refused for a plain member (no widening).
+        await reason(
+          expenses.balances(bob.actor, ref, true),
+          'BALANCE_PERMISSION_REQUIRED',
+        );
+        const mine = await expenses.balances(bob.actor, ref, false);
+        const byName = (n: string) =>
+          mine.payees!.find((x) => x.displayName === n)!;
+        expect(mine.payees).toHaveLength(2);
+        expect(byName('Alice')).toMatchObject({
+          currency: 'USD',
+          amountMinor: '850',
+        });
+        expect(byName('Dave')).toMatchObject({ amountMinor: '400' });
+        const ids = mine.payees!.map((x) =>
+          kind === 'GROUP' ? x.payeeActorId : x.payeeUserId,
+        );
+        expect(ids.every((v) => typeof v === 'string')).toBe(true);
+        // Nothing about Carol (another debtor) or any other balance leaks.
+        const blob = JSON.stringify(mine.payees);
+        expect(blob).not.toContain(carol.actor.userId);
+        expect(blob).not.toContain('Carol');
+        expect(blob).not.toContain('Bob');
+        expect(blob).not.toMatch(/netMinor|owedMinor|paidMinor/);
+        expect(mine.items.every((r) => r.userId === bob.actor.userId)).toBe(
+          true,
+        );
+        // A creditor has no payees; an outsider is refused.
+        expect(
+          (await expenses.balances(dave.actor, ref, false)).payees,
+        ).toEqual([]);
+        await status(expenses.balances(eve.actor, ref, false), 404);
+        // Pending settlements reduce what is still owed.
+        const first = await pay(ref, bob, dave, '150');
+        const after = await expenses.balances(bob.actor, ref, false);
+        expect(
+          after.payees!.find((x) => x.displayName === 'Dave')!.amountMinor,
+        ).toBe('250');
+        expect(
+          after.payees!.find((x) => x.displayName === 'Alice')!.amountMinor,
+        ).toBe('700');
+        // The exact listed amount can be recorded; one more minor unit cannot.
+        const alicePayee = after.payees!.find(
+          (x) => x.displayName === 'Alice',
+        )!;
+        const target =
+          kind === 'GROUP'
+            ? { payeeActorId: alicePayee.payeeActorId! }
+            : { payeeUserId: alicePayee.payeeUserId! };
+        await reason(
+          expenses.settle(
+            bob.actor,
+            ref,
+            {
+              id: randomUUID(),
+              ...target,
+              currency: 'USD',
+              amountMinor: '701',
+              note: null,
+            },
+            key(),
+          ),
+          EXCEEDS,
+        );
+        expect(
+          await expenses.settle(
+            bob.actor,
+            ref,
+            {
+              id: randomUUID(),
+              ...target,
+              currency: 'USD',
+              amountMinor: alicePayee.amountMinor,
+              note: null,
+            },
+            key(),
+          ),
+        ).toMatchObject({ amountMinor: '700' });
+        expect(first.state).toBe('RECORDED');
+        expect(
+          (await expenses.balances(bob.actor, ref, false)).payees!.find(
+            (x) => x.displayName === 'Alice',
+          ),
+        ).toBeUndefined();
+      });
+    for (const kind of ['GROUP', 'ACTIVITY'] as const)
+      it(`${kind}: a former member still discovers payees through the own-balance read`, async () => {
+        const ref = await ledger(kind);
+        if (kind === 'GROUP') {
+          const check = await exit.check(bob.actor, ref.id);
+          await exit.leave(bob.actor, ref.id, check.membershipRevision, {
+            outstandingBalanceConfirmation: check.departureConfirmation!,
+          });
+        } else await activities.leave(bob.actor, ref.id, key());
+        const mine = await expenses.balances(bob.actor, ref, false);
+        expect(mine.payees!.map((x) => x.displayName).sort()).toEqual([
+          'Alice',
+          'Dave',
+        ]);
+        expect(JSON.stringify(mine.payees)).not.toContain('Carol');
+        const dave_ = mine.payees!.find((x) => x.displayName === 'Dave')!;
+        expect(
+          await expenses.settle(
+            bob.actor,
+            ref,
+            {
+              id: randomUUID(),
+              ...(kind === 'GROUP'
+                ? { payeeActorId: dave_.payeeActorId! }
+                : { payeeUserId: dave_.payeeUserId! }),
+              currency: 'USD',
+              amountMinor: dave_.amountMinor,
+              note: null,
+            },
+            key(),
+          ),
+        ).toMatchObject({ amountMinor: '400' });
+      });
+    it('two concurrent requests that are each below the balance but together above it: only one is recorded', async () => {
+      const ref = await ledger('GROUP');
+      const results = await Promise.allSettled([
+        pay(ref, bob, alice, '500'),
+        pay(ref, bob, alice, '500'),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      const rejected = results.find((r) => r.status === 'rejected') as {
+        reason: { response: { code: string } };
+      };
+      expect(rejected.reason.response.code).toBe(EXCEEDS);
+      const rows = await db.socialSettlement.findMany({
+        where: { groupId: ref.id },
+      });
+      expect(rows).toHaveLength(1);
+      // Two debtors racing for one creditor's remaining credit (Dave is owed 400).
+      const dref = await ledger('GROUP');
+      const race = await Promise.allSettled([
+        pay(dref, bob, dave, '300'),
+        pay(dref, carol, dave, '300'),
+      ]);
+      expect(race.map((r) => r.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+    });
+    it('a recorded (pending) settlement counts against the balance; disputed and canceled ones do not', async () => {
+      const ref = await ledger('GROUP');
+      const first = await pay(ref, bob, alice, '500'); // pending
+      await reason(pay(ref, bob, alice, '351'), EXCEEDS);
+      // Pending payments by another debtor count against the creditor's remaining credit.
+      const toDave = await pay(ref, bob, dave, '300');
+      await reason(pay(ref, carol, dave, '101'), EXCEEDS);
+      expect(await pay(ref, carol, dave, '100')).toMatchObject({
+        amountMinor: '100',
+      });
+      // Dispute: Alice rejects Bob's pending 500, which stops counting.
+      const disputed = await decide(ref, alice, first, 'dispute');
+      expect(disputed.state).toBe('DISPUTED');
+      expect(await pay(ref, bob, alice, '550')).toMatchObject({
+        amountMinor: '550',
+      });
+      // A later confirmation of the disputed record would overshoot Bob's debt now: refused.
+      await reason(decide(ref, alice, disputed, 'confirm'), EXCEEDS);
+      // Cancel frees the pending amount again.
+      await decide(ref, bob, toDave, 'cancel');
+      expect(await pay(ref, carol, dave, '300')).toMatchObject({
+        amountMinor: '300',
+      });
+    });
+    it('confirmed settlements reduce the balance; the remainder is exact', async () => {
+      const ref = await ledger('GROUP');
+      const s = await pay(ref, bob, alice, '600');
+      const confirmed = await decide(ref, alice, s, 'confirm');
+      expect(confirmed.state).toBe('CONFIRMED');
+      expect(await bobNet(ref)).toBe('-250');
+      await reason(pay(ref, bob, alice, '251'), EXCEEDS);
+      expect(await pay(ref, bob, alice, '250')).toMatchObject({
+        amountMinor: '250',
+      });
+    });
+    for (const kind of ['GROUP', 'ACTIVITY'] as const)
+      it(`${kind}: only the payee confirms; every other caller is refused and the settlement is unchanged`, async () => {
+        const ref = await ledger(kind);
+        const s = await pay(ref, bob, dave, '100');
+        const zed = await person('Zed'); // not a member / participant
+        const row = () =>
+          db.socialSettlement.findUniqueOrThrow({ where: { id: s.id } });
+        const before = await row();
+        expect(before.state).toBe('RECORDED');
+        const listed = async () =>
+          (await expenses.settlements(bob.actor, ref, page)).items.find(
+            (i) => i.id === s.id,
+          );
+        // Payer and the ledger approver (Alice) see the record but are not the payee: 403.
+        for (const who of [bob, alice]) {
+          await status(decide(ref, who, s, 'confirm'), 403);
+          await reason(
+            decide(ref, who, s, 'confirm'),
+            'SETTLEMENT_COUNTERPARTY_REQUIRED',
+          );
+        }
+        // Another member / co-participant (Carol) and a non-member cannot even see it: 404.
+        for (const who of [carol, zed])
+          await status(decide(ref, who, s, 'confirm'), 404);
+        expect(await row()).toEqual(before);
+        expect(await listed()).toMatchObject({
+          state: 'RECORDED',
+          revision: s.revision,
+        });
+        // Unauthenticated over HTTP: 401.
+        const prefix = kind === 'GROUP' ? 'social-groups' : 'social-activities';
+        await request_(app.getHttpServer())
+          .post(
+            `/api/v1/${prefix}/${ref.id}/settlements/${s.id}/decisions/confirm`,
+          )
+          .set('Origin', origin)
+          .set('If-Match', `"${s.revision}"`)
+          .set('Idempotency-Key', key())
+          .send({})
+          .expect(401);
+        expect(await row()).toEqual(before);
+        // The payee confirms.
+        const done = await decide(ref, dave, s, 'confirm');
+        expect(done).toMatchObject({
+          state: 'CONFIRMED',
+          revision: s.revision + 1,
+        });
+        expect((await row()).state).toBe('CONFIRMED');
+      });
+    it('an idempotent replay of an accepted request returns the same result and records nothing new', async () => {
+      const ref = await ledger('GROUP');
+      const k = key(),
+        id = randomUUID();
+      const first = await pay(ref, bob, alice, '850', k, id);
+      expect(await pay(ref, bob, alice, '850', k, id)).toEqual(first);
+      expect(
+        await db.socialSettlement.count({ where: { groupId: ref.id } }),
+      ).toBe(1);
+      await reason(pay(ref, bob, alice, '1'), EXCEEDS);
+    });
+  });
   it('BE-18: an explicit Activity currency under a Group is used, locks on its own first record and never mixes with the Group', async () => {
     const g = await group(bob),
       gv = await groups.read(alice.actor, g.id);

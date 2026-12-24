@@ -350,7 +350,8 @@ export class CompanyReportsService {
       true,
       false,
       async (s, a, anchors) => {
-        const operations = await this.operationsIn(s, q),
+        // Aggregate KPI read: authorised roles keep it during a retention hold (owner decision 2026-12-24); the OPERATIONS/AUDIT exports keep the 409.
+        const operations = await this.operationsIn(s, q, false),
           finance = await this.financeIn(s, q),
           projects = await this.projects.portfolio(
             s.tx,

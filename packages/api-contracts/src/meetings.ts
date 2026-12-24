@@ -95,6 +95,17 @@ const page = <T extends z.ZodType>(item: T) =>
     hasMore: z.boolean(),
   });
 export const MeetingPageSchema = page(MeetingSchema);
+/** P11: the caller's own meetings whose admission must be renewed via POST /meetings/{id}/restore-admission. */
+export const MeetingRestorableAdmissionSchema = z.strictObject({
+  meetingId: id,
+  title: z.string().nullable(),
+  sourceKind: z.enum(['PROJECT', 'TEAM', 'COMPANY', 'INDEPENDENT']),
+  sourceId: id.nullable(),
+  memberRevision: revision,
+});
+export const MeetingRestorableAdmissionListSchema = z.strictObject({
+  items: z.array(MeetingRestorableAdmissionSchema).max(100),
+});
 /** Invite by account `userId` or by a roster `actorId` of the meeting's space. */
 export const MeetingInviteInputSchema = z.union([
   z.strictObject({ id, userId: id }),

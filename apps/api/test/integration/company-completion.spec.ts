@@ -1842,6 +1842,14 @@ describe('Company Backend completion: currency, directory, KPIs, resource approv
       (await reports.audit(owner.actor, held.co.id, held.co.id, { limit: 100 }))
         .items.length,
     ).toBeGreaterThan(0);
+    // Aggregate KPI reads stay available to the same authorised roles during the hold.
+    for (const who of [owner, admin])
+      expect(
+        await reports.kpis(who.actor, held.co.id, held.co.id, window),
+      ).toMatchObject({ capacity: { memberCount: expect.any(Number) } });
+    await expect(
+      reports.kpis(member.actor, held.co.id, held.co.id, window),
+    ).rejects.toThrow();
     // Authorization is unchanged: a plain member still cannot read either.
     await expect(
       reports.operations(member.actor, held.co.id, held.co.id, window),

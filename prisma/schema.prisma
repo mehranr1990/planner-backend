@@ -1313,12 +1313,15 @@ model TimeEntry {
   startAt        DateTime      @db.Timestamptz(3)
   endAt          DateTime      @db.Timestamptz(3)
   note           String?
+  // Client cycle/operation identity; written on revision 1 only and never rewritten, so it outlives edits and VOID revisions.
+  clientOperationId String? @db.VarChar(128)
 
   @@unique([spaceId, id])
   @@unique([spaceId, logicalId, id])
   @@unique([spaceId, logicalId, previousId])
   @@unique([logicalId, revision])
   @@unique([sessionId, segmentOrdinal])
+  @@unique([spaceId, clientOperationId])
   @@index([spaceId, current, createdAt, id])
   @@index([spaceId, current, startAt, endAt])
   @@index([spaceId, logicalId, revision])
@@ -5767,6 +5770,8 @@ model MessageProgress {
  generation Int
  deliveredThrough BigInt
  readThrough BigInt
+ sharedDeliveredThrough BigInt?
+ sharedReadThrough BigInt?
  shareReceipts Boolean @default(false)
  revision Int @default(1)
  @@id([memberId,generation])

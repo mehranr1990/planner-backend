@@ -263,7 +263,7 @@ export class SocialPlanningService {
               code: 'ACTIVITY_PERMISSION_REQUIRED',
             });
           if (!body) {
-            // ADR 0060 decision B: recoverable for 30 days, then disposed on next access.
+            // ADR 0060 decision B: recoverable for the unified 7 days (ADR 0069, RECOVERY_MS), then disposed on next access.
             const deleted = await tx.socialActivityItem.update({
               where: { id: itemId },
               data: {
@@ -1212,7 +1212,7 @@ export class SocialPlanningService {
       return c.SocialActivityCalendarSchema.parse({ items });
     });
   }
-  /** Restores a deleted item inside its 30-day window (managers or the checklist author). */
+  /** Restores a deleted item inside its unified 7-day recovery window (ADR 0069) (managers or the checklist author). */
   async restoreItem(
     actor: RequestActor,
     id: string,

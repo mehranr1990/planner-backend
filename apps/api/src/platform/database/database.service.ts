@@ -13,7 +13,7 @@ export class DatabaseService implements OnApplicationShutdown {
     const adapter = new PrismaPg({
       connectionString: config.DATABASE_URL,
       options: '-c timezone=UTC',
-      max: 5,
+      max: config.DB_POOL_MAX,
       connectionTimeoutMillis: config.DB_HEALTH_TIMEOUT_MS,
       query_timeout: config.DB_HEALTH_TIMEOUT_MS,
       statement_timeout: config.DB_HEALTH_TIMEOUT_MS,

@@ -28,7 +28,7 @@ import { SocialGroupExitService } from '../application/group-exit.service.js';
 type A = RequestActor;
 type Infer<T extends z.ZodType> = z.infer<T>;
 const pipe = <T extends z.ZodType>(s: T) => new ZodValidationPipe(s);
-/** P6-06 (ADR 0066): Group departure, deletion and 30-day recovery. */
+/** P6-06 (ADR 0066): Group departure, deletion and 7-day recovery (ADR 0069). */
 @Controller('social-groups')
 @UseGuards(VerifiedSessionGuard, SocialGuard)
 export class SocialGroupExitController {
